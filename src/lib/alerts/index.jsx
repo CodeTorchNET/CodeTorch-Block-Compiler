@@ -314,7 +314,7 @@ const alerts = [
                 values={{
                     learnMoreLink: (
                         <a
-                            href="https://blog.codetorch.net/cloud-variables/"
+                            href="https://help.codetorch.net/articles/cloud-variables"
                             rel="noopener noreferrer"
                             target="_blank"
                         >

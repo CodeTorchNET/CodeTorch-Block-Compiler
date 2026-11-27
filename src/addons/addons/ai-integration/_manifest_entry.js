@@ -6,7 +6,7 @@ const manifest = {
   "description": "Adds Torchy, the AI assistant, to the editor: it writes, explains and debugs block code and can insert it into your project.\n\nTorchy talks to the AI provider of your choice directly from your browser, so your API keys and chats never pass through a CodeTorch server. Keys stay stored on this computer and are only sent to the provider they belong to. Google Gemini and OpenRouter both offer free models (free ones are marked in the model list); for added security we recommend setting restrictions on your API keys.",
   "info": [
     {
-      "text": "Need an API key? See our guides: https://blog.codetorch.net/gemini-api-key-for-torchy/ , https://blog.codetorch.net/openrouter-api-key-for-torchy/ . Custom API: any OpenAI-compatible base URL, e.g. https://api.groq.com/openai/v1 or http://localhost:11434/v1 for a local Ollama (set OLLAMA_ORIGINS so it allows browser requests from this site).",
+      "text": "Need an API key? See our guide: https://help.codetorch.net/articles/using-torchy#step-1-get-an-api-key . Custom API: any OpenAI-compatible base URL, e.g. https://api.groq.com/openai/v1 or http://localhost:11434/v1 for a local Ollama (set OLLAMA_ORIGINS so it allows browser requests from this site).",
       "id": "warning"
     }
   ],
