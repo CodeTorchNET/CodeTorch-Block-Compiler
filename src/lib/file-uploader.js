@@ -2,7 +2,7 @@ import {BitmapAdapter, sanitizeSvg, fixForVanilla} from '@turbowarp/scratch-svg-
 import randomizeSpritePosition from './randomize-sprite-position.js';
 import bmpConverter from './bmp-converter';
 import gifDecoder from './gif-decoder';
-import convertAudioToWav from './tw-convert-audio-wav.js';
+import {prepareUploadedSound} from './ct-sound-compress.js';
 import log from './log.js';
 
 /**
@@ -60,15 +60,12 @@ const handleFileUpload = function (fileInput, onload, onerror) {
  */
 
 /**
- * Create an asset (costume, sound) with storage and return an object representation
- * of the asset to track in the VM.
+ * Create an asset (costume, sound) with storage and return an object representation of the asset to track in the VM.
  * @param {ScratchStorage} storage The storage to cache the asset in
- * @param {AssetType} assetType A ScratchStorage AssetType indicating what kind of
- * asset this is.
+ * @param {AssetType} assetType A ScratchStorage AssetType indicating what kind of asset this is.
  * @param {string} dataFormat The format of this data (typically the file extension)
  * @param {UInt8Array} data The asset data buffer
- * @return {VMAsset} An object representing this asset and relevant information
- * which can be used to look up the data in storage
+ * @return {VMAsset} An object representing this asset and relevant information which can be used to look up the data in storage
  */
 const createVMAsset = function (storage, assetType, dataFormat, data) {
     const asset = storage.createAsset(
@@ -194,45 +191,23 @@ const costumeUpload = function (fileData, fileType, vm, handleCostume, handleErr
 /**
  * Handles loading a sound using the provided, context-relevant information.
  * @param {ArrayBuffer} fileData The sound data to load
- * @param {string} fileType The MIME type of this file; This function will exit
- * early if the fileType is unexpected.
+ * @param {string} fileType The MIME type of this file; This function will exit early if the fileType is unexpected.
  * @param {ScratchStorage} storage The ScratchStorage instance to cache the sound data
- * @param {Function} handleSound The function to execute on the sound object of type VMAsset
- * This function should be responsible for adding the sound to the VM
- * as well as handling other UI flow that should come after adding the sound
+ * @param {Function} handleSound The function to execute on the sound object of type VMAsset This function should be responsible for adding the sound to the VM as well as handling other UI flow that should come after adding the sound
  * @param {Function} handleError The function to execute if there is an error parsing the sound
+ * @param {Function} [handleMadeSmaller] Called when a very big sound was shrunk so it can be saved
  */
-const soundUpload = function (fileData, fileType, storage, handleSound, handleError) {
-    let soundFormat;
-    switch (fileType) {
-    case 'audio/mp3':
-    case 'audio/mpeg': {
-        soundFormat = storage.DataFormat.MP3;
-        break;
-    }
-    case 'audio/wav':
-    case 'audio/wave':
-    case 'audio/x-wav':
-    case 'audio/x-pn-wav': {
-        soundFormat = storage.DataFormat.WAV;
-        break;
-    }
-    default:
-        convertAudioToWav(fileData)
-            .then(fixed => {
-                soundUpload(fixed, 'audio/wav', storage, handleSound, handleError);
-            })
-            .catch(handleError);
-        return;
-    }
-
-    const vmSound = createVMAsset(
-        storage,
-        storage.AssetType.Sound,
-        soundFormat,
-        new Uint8Array(fileData));
-
-    handleSound(vmSound);
+const soundUpload = function (fileData, fileType, storage, handleSound, handleError, handleMadeSmaller) {
+    prepareUploadedSound(fileData, fileType)
+        .then(({data, format, madeSmaller}) => {
+            const vmSound = createVMAsset(
+                storage,
+                storage.AssetType.Sound,
+                format === 'mp3' ? storage.DataFormat.MP3 : storage.DataFormat.WAV,
+                new Uint8Array(data));
+            handleSound(vmSound);
+            if (madeSmaller && handleMadeSmaller) handleMadeSmaller();
+        }, handleError);
 };
 
 const spriteUpload = function (fileData, fileType, spriteName, vm, handleSprite, handleError = () => {}) {

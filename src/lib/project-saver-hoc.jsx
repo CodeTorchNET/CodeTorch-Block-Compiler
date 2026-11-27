@@ -11,6 +11,8 @@ import dataURItoBlob from '../lib/data-uri-to-blob';
 import saveProjectToServer from '../lib/save-project-to-server';
 import {reportLessonSaveResult} from '../lib/ct-lesson-messages';
 import {getLessonId} from '../lib/ct-url-flags';
+import {uploadDirtyAssets} from '../lib/ct-asset-upload';
+import {applyNewProjectDefaults} from '../lib/ct-pm-gui';
 
 import {
     showAlertWithTimeout,
@@ -18,11 +20,13 @@ import {
 } from '../reducers/alerts';
 import {setAutoSaveTimeoutId} from '../reducers/timeout';
 import {setProjectUnchanged} from '../reducers/project-changed';
+import {setCloudSaveable} from '../reducers/tw';
 import rewindHooks from './rewind/hooks';
 import {COPY_CHANGED, noteDraftState} from './draft';
 import {setDraftState} from '../reducers/draft';
 import {fetchProjectMeta} from './tw-project-meta-fetcher-hoc';
 import rewindController from './rewind/controller';
+import {isInRoom, whenInRoom} from './collab-room-link';
 import {
     LoadingStates,
     autoUpdateProject,
@@ -50,6 +54,8 @@ import {
  *     <WrappedComponent />
  * </ProjectSaverHOC>
  */
+const ROOM_REJOIN_WAIT_MS = 10000;
+
 const ProjectSaverHOC = function (WrappedComponent) {
     class ProjectSaverComponent extends React.Component {
         constructor (props) {
@@ -58,7 +64,10 @@ const ProjectSaverHOC = function (WrappedComponent) {
                 'getProjectThumbnail',
                 'leavePageConfirm',
                 'tryToAutoSave',
-                'countChange'
+                'isOutsideItsRoom',
+                'rescheduleAutoSave',
+                'countChange',
+                'handleOnline'
             ]);
             this.changeCount = 0;
         }
@@ -77,8 +86,13 @@ const ProjectSaverHOC = function (WrappedComponent) {
         }
         componentDidMount () {
             this.props.vm.on('PROJECT_CHANGED', this.countChange);
+            this.props.onSetCloudSaveable(!!this.props.isShowingSaveable);
+            if (typeof window === 'object') window.addEventListener('online', this.handleOnline);
         }
         componentDidUpdate (prevProps) {
+            if (!!this.props.isShowingSaveable !== !!prevProps.isShowingSaveable) {
+                this.props.onSetCloudSaveable(!!this.props.isShowingSaveable);
+            }
             if (!this.props.isAnyCreatingNewState && prevProps.isAnyCreatingNewState) {
                 this.reportTelemetryEvent('projectWasCreated');
             }
@@ -124,12 +138,14 @@ const ProjectSaverHOC = function (WrappedComponent) {
             // if we're newly able to save this project, save it!
             const becameAbleToSave = this.props.canSave && !prevProps.canSave;
             const becameShared = this.props.isShared && !prevProps.isShared;
-            if (this.props.isShowingSaveable && (becameAbleToSave || becameShared)) {
+            if (this.props.isShowingSaveable && (becameAbleToSave || becameShared) && !this.isOutsideItsRoom()) {
                 this.props.onAutoUpdateProject();
             }
         }
         componentWillUnmount () {
             this.props.vm.off('PROJECT_CHANGED', this.countChange);
+            this.props.onSetCloudSaveable(false);
+            if (typeof window === 'object') window.removeEventListener('online', this.handleOnline);
             this.clearAutoSaveTimeout();
             // Cant unset the beforeunload because it might no longer belong to this component
             // i.e. if another of this component has been mounted before this one gets unmounted
@@ -141,6 +157,13 @@ const ProjectSaverHOC = function (WrappedComponent) {
         }
         countChange () {
             this.changeCount++;
+        }
+        /**
+         * The connection is back.
+         */
+        handleOnline () {
+            if (this.props.isUpdating) return;
+            this.tryToAutoSave();
         }
         leavePageConfirm (e) {
             if (this.props.projectChanged) {
@@ -163,7 +186,29 @@ const ProjectSaverHOC = function (WrappedComponent) {
                 this.props.setAutoSaveTimeoutId(timeoutId);
             }
         }
+        /**
+         * A tab that has a collaboration room but is not in it right now (paused, disconnected, still catching up) holds an older project than the room does.
+         * @returns {boolean} whether a save now would write a copy the room has moved past.
+         */
+        isOutsideItsRoom () {
+            return !!this.props.isCollabActive && !isInRoom();
+        }
+        /**
+         * Start the autosave timer again whatever its state.
+         */
+        rescheduleAutoSave () {
+            if (this.props.autoSaveTimeoutId !== null) clearTimeout(this.props.autoSaveTimeoutId);
+            if (!this.props.isShowingSaveable) {
+                this.props.setAutoSaveTimeoutId(null);
+                return;
+            }
+            this.props.setAutoSaveTimeoutId(setTimeout(this.tryToAutoSave, this.props.autoSaveIntervalSecs * 1000));
+        }
         tryToAutoSave () {
+            if (this.isOutsideItsRoom()) {
+                this.rescheduleAutoSave();
+                return;
+            }
             if (this.props.projectChanged && this.props.isShowingSaveable) {
                 this.props.onAutoUpdateProject();
             }
@@ -172,9 +217,15 @@ const ProjectSaverHOC = function (WrappedComponent) {
             return props.canCreateNew && props.isShowingWithoutId;
         }
         updateProjectToStorage () {
-            this.props.onShowSavingAlert();
             const projectId = this.props.reduxProjectId;
-            return this.storeProject(projectId)
+            if (this.isOutsideItsRoom() && !this.props.isManualUpdating) {
+                this.props.onUpdatedProject(this.props.loadingState);
+                this.rescheduleAutoSave();
+                return Promise.resolve();
+            }
+            this.props.onShowSavingAlert();
+            const ready = this.isOutsideItsRoom() ? whenInRoom(ROOM_REJOIN_WAIT_MS) : Promise.resolve(true);
+            return ready.then(() => this.storeProject(projectId))
                 .catch(err => {
                     if (err !== COPY_CHANGED) throw err;
                     return this.adoptRoomCopy(projectId).then(adopted => {
@@ -195,9 +246,8 @@ const ProjectSaverHOC = function (WrappedComponent) {
                         this.props.onProjectError(err);
                         return;
                     }
-                    // Always show the savingError alert because it gives the
                     // user the chance to download or retry the save manually.
-                    this.props.onShowAlert('savingError');
+                    this.showSaveFailure(err, 'savingError');
                     this.props.onProjectError(err);
                     reportLessonSaveResult({kind: 'update', ok: false, error: err});
                 });
@@ -231,12 +281,13 @@ const ProjectSaverHOC = function (WrappedComponent) {
             return this.storeProject(null, requestParams)
                 .then(response => {
                     const projectId = response.id.toString();
+                    applyNewProjectDefaults(this.props.vm, response.new_project_defaults);
                     this.props.onCreatedProject(projectId, this.props.loadingState);
                     rewindController.projectCreated(this.props.vm, projectId);
                     reportLessonSaveResult({kind: 'create', ok: true, projectId: projectId});
                 })
                 .catch(err => {
-                    this.props.onShowAlert('creatingError');
+                    this.showSaveFailure(err, 'creatingError');
                     this.props.onProjectError(err);
                     reportLessonSaveResult({kind: 'create', ok: false, error: err});
                 });
@@ -254,7 +305,7 @@ const ProjectSaverHOC = function (WrappedComponent) {
                     reportLessonSaveResult({kind: 'copy', ok: true, projectId: response.id.toString()});
                 })
                 .catch(err => {
-                    this.props.onShowAlert('creatingError');
+                    this.showSaveFailure(err, 'creatingError');
                     this.props.onProjectError(err);
                     reportLessonSaveResult({kind: 'copy', ok: false, error: err});
                 });
@@ -285,10 +336,24 @@ const ProjectSaverHOC = function (WrappedComponent) {
                     reportLessonSaveResult({kind: 'remix', ok: true, projectId: response.id.toString()});
                 })
                 .catch(err => {
-                    this.props.onShowAlert('creatingError');
+                    this.showSaveFailure(err, 'creatingError');
                     this.props.onProjectError(err);
                     reportLessonSaveResult({kind: 'remix', ok: false, error: err});
                 });
+        }
+        /**
+         * Show why a save or create failed.
+         * @param {*} err What the save rejected with
+         * @param {string} fallbackAlertId Alert for any other failure
+         */
+        showSaveFailure (err, fallbackAlertId) {
+            if (err && err.name === 'AssetsNotSavedError') {
+                this.props.onShowAlert('ctAssetSaveError', {summary: err.summary});
+            } else if (err && err.name === 'ProjectTooBigError') {
+                this.props.onShowAlert('ctProjectTooBig', {sizeBytes: err.sizeBytes, limit: err.limit});
+            } else {
+                this.props.onShowAlert(fallbackAlertId);
+            }
         }
         /**
          * storeProject:
@@ -313,24 +378,7 @@ const ProjectSaverHOC = function (WrappedComponent) {
                 return Promise.reject(err);
             }
             const changesAtSnapshot = this.changeCount;
-            return Promise.all(this.props.vm.assets
-                .filter(asset => !asset.clean)
-                .map(
-                    asset => storage.store(
-                        asset.assetType,
-                        asset.dataFormat,
-                        asset.data,
-                        asset.assetId
-                    ).then(response => {
-                        // Asset servers respond with {status: ok} for successful POSTs
-                        if (response.status !== 'ok') {
-                            // Errors include a `code` property, e.g. "Forbidden"
-                            return Promise.reject(response.code);
-                        }
-                        asset.clean = true;
-                    })
-                )
-            )
+            return uploadDirtyAssets(storage, this.props.vm.assets, this.props.vm.runtime)
                 .then(() => this.props.onUpdateProjectData(projectId, savedVMState, requestParams))
                 .then(response => {
                     if (this.changeCount === changesAtSnapshot) {
@@ -417,6 +465,7 @@ const ProjectSaverHOC = function (WrappedComponent) {
                 onProjectError,
                 onRemixing,
                 onSetProjectUnchanged,
+                onSetCloudSaveable,
                 onSetDraftState,
                 isCollabActive,
                 collabRoom,
@@ -473,6 +522,7 @@ const ProjectSaverHOC = function (WrappedComponent) {
         onProjectError: PropTypes.func,
         onProjectTelemetryEvent: PropTypes.func,
         onRemixing: PropTypes.func,
+        onSetCloudSaveable: PropTypes.func,
         onSetProjectSaver: PropTypes.func.isRequired,
         onSetProjectThumbnailer: PropTypes.func.isRequired,
         onSetProjectUnchanged: PropTypes.func.isRequired,
@@ -500,6 +550,7 @@ const ProjectSaverHOC = function (WrappedComponent) {
         onRemixing: () => {},
         onSetProjectThumbnailer: () => {},
         onSetProjectSaver: () => {},
+        onSetCloudSaveable: () => {},
         onUpdateProjectData: saveProjectToServer
     };
     const mapStateToProps = (state, ownProps) => {
@@ -534,8 +585,9 @@ const ProjectSaverHOC = function (WrappedComponent) {
         onCreateProject: () => dispatch(createProject()),
         onProjectError: error => dispatch(projectError(error)),
         onSetProjectUnchanged: () => dispatch(setProjectUnchanged()),
+        onSetCloudSaveable: cloudSaveable => dispatch(setCloudSaveable(cloudSaveable)),
         onSetDraftState: draftState => dispatch(setDraftState(draftState)),
-        onShowAlert: alertType => dispatch(showStandardAlert(alertType)),
+        onShowAlert: (alertType, data) => dispatch(showStandardAlert(alertType, data)),
         onShowCopySuccessAlert: () => showAlertWithTimeout(dispatch, 'createCopySuccess'),
         onShowRemixSuccessAlert: () => showAlertWithTimeout(dispatch, 'createRemixSuccess'),
         onShowCreatingCopyAlert: () => showAlertWithTimeout(dispatch, 'creatingCopy'),

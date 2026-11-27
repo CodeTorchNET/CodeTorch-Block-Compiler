@@ -3,7 +3,7 @@ import debounce from 'lodash.debounce';
 import defaultsDeep from 'lodash.defaultsdeep';
 import makeToolboxXML from '../lib/make-toolbox-xml';
 import {isAdvancedBlocksOffered, isAdvancedEssentials, isSnapOffered} from '../lib/ct-pm-gui.js';
-import {placeSnapBlocks} from '../lib/ct-snap-toolbox.js';
+import {hideCategoriesLoadedForSnap, placeSnapBlocks} from '../lib/ct-snap-toolbox.js';
 import PropTypes from 'prop-types';
 import React from 'react';
 import {intlShape, injectIntl, defineMessages} from 'react-intl';
@@ -51,9 +51,11 @@ import {
 import AddonHooks from '../addons/hooks.js';
 import LoadScratchBlocksHOC from '../lib/tw-load-scratch-blocks-hoc.jsx';
 import {findTopBlock} from '../lib/backpack/code-payload.js';
+import {fetchCode} from '../lib/backpack-api';
 import {gentlyRequestPersistentStorage} from '../lib/tw-persistent-storage.js';
 import {isMinimalMode} from '../lib/ct-url-flags';
 import SettingsStore from '../addons/settings-store-singleton';
+import startEditorSettingsSync from '../lib/ct-editor-settings-sync-start';
 import rewindHooks from '../lib/rewind/hooks';
 import layoutImportedScripts from '../lib/ct-import-layout.js';
 
@@ -104,6 +106,7 @@ class Blocks extends React.Component {
     constructor (props) {
         super(props);
         this.ScratchBlocks = VMScratchBlocks(props.vm, false);
+        this.loadedForSnap = new Set();
 
         window.ScratchBlocks = this.ScratchBlocks;
         AddonHooks.blockly = this.ScratchBlocks;
@@ -134,6 +137,7 @@ class Blocks extends React.Component {
             'onTargetsUpdate',
             'onVisualReport',
             'onWorkspaceUpdate',
+            'claimFocus',
             'onWorkspaceMetricsChange',
             'setBlocks',
             'setLocale',
@@ -151,6 +155,7 @@ class Blocks extends React.Component {
         this.toolboxUpdateQueue = [];
     }
     componentDidMount () {
+        startEditorSettingsSync();
         this.ScratchBlocks = VMScratchBlocks(this.props.vm, this.props.useCatBlocks);
         this.ScratchBlocks.prompt = this.handlePromptStart;
         this.ScratchBlocks.statusButtonCallback = this.handleConnectionModalStart;
@@ -183,6 +188,7 @@ class Blocks extends React.Component {
         );
         this.workspace = this.ScratchBlocks.inject(this.blocks, workspaceConfig);
         AddonHooks.blocklyWorkspace = this.workspace;
+        this.blocks.addEventListener('pointerdown', this.claimFocus, true);
 
         // Register buttons under new callback keys for creating variables,
         // lists, and procedures from extensions.
@@ -314,6 +320,7 @@ class Blocks extends React.Component {
         }
     }
     componentWillUnmount () {
+        if (this.blocks) this.blocks.removeEventListener('pointerdown', this.claimFocus, true);
         this.detachVM();
         this.unmounted = true;
         this.workspace.dispose();
@@ -323,6 +330,12 @@ class Blocks extends React.Component {
         this.props.vm.clearFlyoutBlocks();
 
         AddonHooks.blocklyWorkspace = null;
+    }
+    /**
+     * Blockly cancels the mousedown of every workspace gesture, so when the editor is embedded in a page and focus is out in that page, clicking the code area never gives this frame focus back: keyboard shortcuts and the collaboration chat bubble stop working until something that isn't cancelled (a tab) is clicked.
+     */
+    claimFocus () {
+        if (!document.hasFocus()) window.focus();
     }
     /**
      * @returns {?object} The palette's workspace, or null for a read-only workspace, which has none
@@ -506,6 +519,8 @@ class Blocks extends React.Component {
             if (isSnapOffered(this.props.vm)) {
                 snapPlaced = placeSnapBlocks(dynamicBlocksXML, {essentials: isAdvancedEssentials(this.props.vm)});
                 dynamicBlocksXML = snapPlaced.categoriesXML;
+            } else {
+                dynamicBlocksXML = hideCategoriesLoadedForSnap(dynamicBlocksXML, this.loadedForSnap, runtime);
             }
             if (this.ScratchBlocks.CtPm && this.ScratchBlocks.CtPm.setSnapDataBlocks) {
                 this.ScratchBlocks.CtPm.setSnapDataBlocks(this.workspace, snapPlaced ? snapPlaced.data : '');
@@ -687,7 +702,10 @@ class Blocks extends React.Component {
         if (isSnapOffered(this.props.vm)) {
             for (const id of ['ctFunctions', 'jwArray']) {
                 const manager = this.props.vm.extensionManager;
-                if (manager.isBuiltinExtension(id) && !manager.isExtensionLoaded(id)) manager.loadExtensionURL(id);
+                if (manager.isBuiltinExtension(id) && !manager.isExtensionLoaded(id)) {
+                    this.loadedForSnap.add(id);
+                    manager.loadExtensionURL(id);
+                }
             }
         }
         if (offered && !this.workspace.procedureReturnsEnabled) {
@@ -706,6 +724,14 @@ class Blocks extends React.Component {
         this.handleExtensionAdded(categoryInfo);
     }
     handleCategorySelected (categoryId) {
+        if (!isSnapOffered(this.props.vm) && this.loadedForSnap.delete(categoryId)) {
+            const toolboxXML = this.getToolboxXML();
+            if (toolboxXML) this.props.updateToolboxState(toolboxXML);
+            setTimeout(() => this.withToolboxUpdates(() => {
+                this.workspace.toolbox_.setSelectedCategoryById(categoryId);
+            }));
+            return;
+        }
         const extension = extensionData.find(ext => ext.extensionId === categoryId);
         if (extension && extension.launchPeripheralConnectionFlow) {
             this.handleConnectionModalStart(categoryId);
@@ -768,8 +794,7 @@ class Blocks extends React.Component {
         ws.toolbox_.scrollToCategoryById('myBlocks');
     }
     handleDrop (dragInfo) {
-        fetch(dragInfo.payload.bodyUrl)
-            .then(response => response.json())
+        fetchCode(dragInfo.payload.bodyUrl)
             .then(payload => {
                 // based on https://github.com/ScratchAddons/ScratchAddons/pull/7028
                 const topBlock = findTopBlock(payload);

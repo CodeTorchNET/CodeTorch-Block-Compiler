@@ -40,6 +40,66 @@ const labelMap = defineMessages({
     }
 });
 
+const messages = defineMessages({
+    dismiss: {
+        id: 'ct.backpack.dismiss',
+        defaultMessage: 'Dismiss',
+        description: 'Button that hides a backpack error'
+    }
+});
+
+const Cards = ({intl, localCount, notice, onDismissNotice, onMoveLocal}) => (
+    <React.Fragment>
+        {notice ? (
+            <div className={classNames(styles.card, styles.noticeCard)}>
+                <div className={styles.cardText}>{notice}</div>
+                <button
+                    className={styles.cardButton}
+                    title={intl.formatMessage(messages.dismiss)}
+                    onClick={onDismissNotice}
+                >
+                    <FormattedMessage
+                        defaultMessage="OK"
+                        description="Button that hides a backpack error"
+                        id="ct.backpack.dismissShort"
+                    />
+                </button>
+            </div>
+        ) : null}
+        {localCount > 0 ? (
+            <div className={styles.card}>
+                <div className={styles.cardText}>
+                    <FormattedMessage
+                        // eslint-disable-next-line max-len
+                        defaultMessage="{count, plural, one {# item is} other {# items are}} saved only in this browser."
+                        description="Offer to move backpack items from the browser to the account"
+                        id="ct.backpack.localOnly"
+                        values={{count: localCount}}
+                    />
+                </div>
+                <button
+                    className={styles.cardButton}
+                    onClick={onMoveLocal}
+                >
+                    <FormattedMessage
+                        defaultMessage="Move to my account"
+                        description="Button that moves this browser's backpack items to the account"
+                        id="ct.backpack.moveLocal"
+                    />
+                </button>
+            </div>
+        ) : null}
+    </React.Fragment>
+);
+
+Cards.propTypes = {
+    intl: intlShape,
+    localCount: PropTypes.number,
+    notice: PropTypes.string,
+    onDismissNotice: PropTypes.func,
+    onMoveLocal: PropTypes.func
+};
+
 const Backpack = ({
     blockDragOver,
     containerRef,
@@ -49,7 +109,11 @@ const Backpack = ({
     expanded,
     intl,
     loading,
+    localCount,
+    notice,
     showMore,
+    onDismissNotice,
+    onMoveLocal,
     onToggle,
     onDelete,
     onRename,
@@ -110,8 +174,15 @@ const Backpack = ({
                             />
                         </div>
                     ) : (
-                        contents.length > 0 ? (
+                        (contents.length > 0 || localCount > 0 || notice) ? (
                             <div className={styles.backpackListInner}>
+                                <Cards
+                                    intl={intl}
+                                    localCount={localCount}
+                                    notice={notice}
+                                    onDismissNotice={onDismissNotice}
+                                    onMoveLocal={onMoveLocal}
+                                />
                                 {contents.map(item => (
                                     <SpriteSelectorItem
                                         className={styles.backpackItem}
@@ -172,7 +243,11 @@ Backpack.propTypes = {
     expanded: PropTypes.bool,
     intl: intlShape,
     loading: PropTypes.bool,
+    localCount: PropTypes.number,
+    notice: PropTypes.string,
     onDelete: PropTypes.func,
+    onDismissNotice: PropTypes.func,
+    onMoveLocal: PropTypes.func,
     onRename: PropTypes.func,
     onMore: PropTypes.func,
     onMouseEnter: PropTypes.func,
@@ -187,6 +262,8 @@ Backpack.defaultProps = {
     dragOver: false,
     expanded: false,
     loading: false,
+    localCount: 0,
+    notice: null,
     showMore: false,
     onMore: null,
     onToggle: null

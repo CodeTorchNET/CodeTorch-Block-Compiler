@@ -1,0 +1,299 @@
+@import "../../../css/colors.css";
+@import "../../../css/units.css";
+
+/* Above the Rewind viewer, which is itself an overlay. */
+.overlay {
+    z-index: 3100;
+}
+
+.modal-content {
+    width: min(68rem, calc(100vw - 2rem));
+    margin: 1.5rem auto;
+}
+
+/* Preview on the left, settings on the right; stacked on narrow screens. */
+.body {
+    display: flex;
+    gap: 1.25rem;
+    padding: 1rem 1.25rem;
+    background: $ui-modal-background;
+    color: $text-primary;
+    max-height: calc(100vh - 7rem);
+}
+
+.preview {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+}
+
+.stage-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+}
+
+.canvas {
+    display: block;
+    max-width: 100%;
+    border-radius: 0.5rem;
+    border: 1px solid $ui-black-transparent;
+    background: #10152a;
+    cursor: pointer;
+}
+
+.vertical .canvas {
+    height: min(calc(100vh - 13rem), 40rem);
+    width: auto;
+}
+
+.landscape .canvas {
+    width: 100%;
+    height: auto;
+    max-height: calc(100vh - 13rem);
+}
+
+.scrub {
+    width: 100%;
+    height: 0.25rem;
+    border-radius: 0.125rem;
+    background: $ui-black-transparent;
+    overflow: hidden;
+}
+
+.vertical .scrub {
+    width: calc(min(calc(100vh - 13rem), 40rem) * 0.5625);
+}
+
+.scrub-fill {
+    width: 0;
+    height: 100%;
+    background: $looks-secondary;
+}
+
+.status {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    min-height: 20rem;
+    font-weight: bold;
+}
+
+.bar {
+    width: 100%;
+    height: 0.5rem;
+    border-radius: 0.25rem;
+    background: $ui-black-transparent;
+    overflow: hidden;
+}
+
+.status .bar {
+    width: min(20rem, 80%);
+}
+
+.bar-fill {
+    height: 100%;
+    background: $looks-secondary;
+    transition: width 0.2s;
+}
+
+.controls {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.sidebar {
+    flex: 0 0 17rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-height: 0;
+}
+
+.fields {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 0.75rem;
+    border: 1px solid $ui-black-transparent;
+    border-radius: 0.5rem;
+    background: $ui-white;
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    font-weight: bold;
+    font-size: 0.8rem;
+}
+
+.input,
+.select {
+    height: 2.25rem;
+    padding: 0 0.5rem;
+    border: 1px solid $ui-black-transparent;
+    border-radius: 0.25rem;
+    background: $input-background;
+    color: $text-primary;
+    font: inherit;
+    font-weight: normal;
+    font-size: 0.85rem;
+}
+
+.input {
+    padding: 0 0.75rem;
+}
+
+.shapes {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid $ui-black-transparent;
+    border-radius: 0.25rem;
+    overflow: hidden;
+}
+
+.shape-button {
+    padding: 0.5rem 0.75rem;
+    border: none;
+    background: $ui-white;
+    color: $text-primary;
+    font: inherit;
+    font-weight: 600;
+    font-size: 0.8rem;
+    text-align: start;
+    cursor: pointer;
+}
+
+.shape-button + .shape-button {
+    border-top: 1px solid $ui-black-transparent;
+}
+
+.shape-on {
+    background: $looks-transparent;
+    color: $looks-secondary;
+}
+
+.checks {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.check {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-weight: 600;
+    font-size: 0.85rem;
+    cursor: pointer;
+}
+
+.link {
+    align-self: flex-start;
+    padding: 0;
+    border: none;
+    background: none;
+    color: $looks-secondary;
+    font: inherit;
+    font-weight: 600;
+    font-size: 0.8rem;
+    cursor: pointer;
+}
+
+.link:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+/* The same buttons as the editor's own dialogs (see tw-username-modal). */
+.button {
+    padding: 0.6rem 1rem;
+    border-radius: 0.25rem;
+    border: 1px solid $ui-black-transparent;
+    background: $ui-white;
+    color: $text-primary;
+    font: inherit;
+    font-weight: 600;
+    font-size: 0.85rem;
+    cursor: pointer;
+}
+
+.button:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.primary {
+    background: $looks-secondary;
+    border-color: $looks-secondary;
+    color: $ui-white;
+}
+
+.wide {
+    width: 100%;
+    padding: 0.75rem 1rem;
+    font-size: 0.95rem;
+}
+
+.export-area {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.export-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.exporting {
+    font-weight: 600;
+    font-size: 0.85rem;
+}
+
+.saved {
+    color: $extensions-primary;
+    font-weight: 600;
+    font-size: 0.8rem;
+    word-break: break-word;
+}
+
+.failed {
+    color: $error-primary;
+    font-weight: 600;
+    font-size: 0.8rem;
+}
+
+.note {
+    color: $text-primary-transparent;
+    font-size: 0.75rem;
+}
+
+@media (max-width: 48rem) {
+    .body {
+        flex-direction: column;
+        max-height: none;
+    }
+
+    .sidebar {
+        flex: none;
+    }
+
+    .vertical .canvas {
+        height: min(60vh, 32rem);
+    }
+}

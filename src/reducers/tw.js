@@ -12,6 +12,7 @@ const SET_DESCRIPTION = 'tw/SET_DESCRIPTION';
 const ADD_COMPILE_ERROR = 'tw/ADD_COMPILE_ERROR';
 const CLEAR_COMPILE_ERRORS = 'tw/CLEAR_COMPILE_ERRORS';
 const SET_FILE_HANDLE = 'tw/SET_FILE_HANDLE';
+const SET_CLOUD_SAVEABLE = 'tw/SET_CLOUD_SAVEABLE';
 const SET_USERNAME_INVALID = 'tw/SET_USERNAME_INVALID';
 const SET_HAS_CLOUD_VARIABLES = 'tw/SET_HAS_CLOUD_VARIABLES';
 const SET_CLOUD_HOST = 'tw/SET_CLOUD_HOST';
@@ -45,6 +46,7 @@ export const initialState = {
     },
     compileErrors: [],
     fileHandle: null,
+    cloudSaveable: false,
     usernameInvalid: false,
     hasCloudVariables: false,
     cloudHost: '',
@@ -112,6 +114,10 @@ const reducer = function (state, action) {
     case CLEAR_COMPILE_ERRORS:
         return Object.assign({}, state, {
             compileErrors: []
+        });
+    case SET_CLOUD_SAVEABLE:
+        return Object.assign({}, state, {
+            cloudSaveable: action.cloudSaveable
         });
     case SET_FILE_HANDLE:
         return Object.assign({}, state, {
@@ -242,6 +248,13 @@ const setFileHandle = function (fileHandle) {
     };
 };
 
+const setCloudSaveable = function (cloudSaveable) {
+    return {
+        type: SET_CLOUD_SAVEABLE,
+        cloudSaveable: cloudSaveable
+    };
+};
+
 const setUsernameInvalid = function (usernameInvalid) {
     return {
         type: SET_USERNAME_INVALID,
@@ -295,6 +308,7 @@ export {
     addCompileError,
     clearCompileErrors,
     setFileHandle,
+    setCloudSaveable,
     setUsernameInvalid,
     setHasCloudVariables,
     setCloudHost,

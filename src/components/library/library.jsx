@@ -11,6 +11,7 @@ import TagButton from '../../containers/tag-button.jsx';
 import Spinner from '../spinner/spinner.jsx';
 import Separator from '../tw-extension-separator/separator.jsx';
 import {APP_NAME} from '../../lib/brand.js';
+import {markEditorSettingsChanged} from '../../lib/ct-editor-settings-sync';
 
 import styles from './library.css';
 
@@ -76,6 +77,7 @@ class LibraryComponent extends React.Component {
             } catch (error) {
                 // ignore
             }
+            markEditorSettingsChanged();
         }
     }
     handleSelect (id) {

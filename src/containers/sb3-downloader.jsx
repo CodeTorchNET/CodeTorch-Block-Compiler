@@ -76,7 +76,7 @@ class SB3Downloader extends React.Component {
         this.props.onShowSavingAlert();
     }
     finishedSaving () {
-        this.props.onProjectUnchanged();
+        if (!this.props.cloudSaveable) this.props.onProjectUnchanged();
         this.props.onShowSaveSuccessAlert();
         if (this.props.onSaveFinished) {
             this.props.onSaveFinished();
@@ -286,6 +286,7 @@ SB3Downloader.propTypes = {
     saveProjectSb3: PropTypes.func,
     saveProjectSb3Stream: PropTypes.func,
     canSaveProject: PropTypes.bool,
+    cloudSaveable: PropTypes.bool,
     onSetFileHandle: PropTypes.func,
     onSetProjectTitle: PropTypes.func,
     onShowSavingAlert: PropTypes.func,
@@ -302,6 +303,7 @@ SB3Downloader.defaultProps = {
 
 const mapStateToProps = state => ({
     fileHandle: state.scratchGui.tw.fileHandle,
+    cloudSaveable: state.scratchGui.tw.cloudSaveable,
     saveProjectSb3: state.scratchGui.vm.saveProjectSb3.bind(state.scratchGui.vm),
     saveProjectSb3Stream: state.scratchGui.vm.saveProjectSb3Stream.bind(state.scratchGui.vm),
     canSaveProject: getIsShowingProject(state.scratchGui.projectState.loadingState),

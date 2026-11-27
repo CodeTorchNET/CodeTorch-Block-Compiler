@@ -13,6 +13,7 @@ import DragConstants from '../lib/drag-constants';
 import {emptyCostume} from '../lib/empty-assets';
 import sharedMessages from '../lib/shared-messages';
 import downloadBlob from '../lib/download-blob';
+import {costumeFile} from '../lib/backpack/costume-payload';
 import LockedCostumeNotice from '../components/collaboration/lockedCostumeNotice.jsx';
 
 import {
@@ -77,6 +78,14 @@ let messages = defineMessages({
         defaultMessage: 'Upload Costume',
         description: 'Button to add a costume by uploading a file in the editor tab',
         id: 'gui.costumeTab.addFileCostume'
+    }
+});
+
+const costumeTabMessages = defineMessages({
+    exportNotLoaded: {
+        defaultMessage: 'This costume couldn\'t load, so there is no file to export. Reload the page to try again.',
+        description: 'Alert when someone exports a costume whose file could not be loaded',
+        id: 'ct.costumeTab.exportNotLoaded'
     }
 });
 
@@ -161,10 +170,13 @@ class CostumeTab extends React.Component {
     }
     handleExportCostume (costumeIndex) {
         const item = this.props.vm.editingTarget.sprite.costumes[costumeIndex];
-        const blob = new Blob([
-            this.props.vm.getExportedCostume(item)
-        ], {type: item.asset.assetType.contentType});
-        downloadBlob(`${item.name}.${item.asset.dataFormat}`, blob);
+        const file = costumeFile(item, this.props.vm);
+        if (!file) {
+            alert(this.props.intl.formatMessage(costumeTabMessages.exportNotLoaded)); // eslint-disable-line no-alert
+            return;
+        }
+        const blob = new Blob([file.data], {type: file.mime});
+        downloadBlob(`${item.name}.${file.dataFormat}`, blob);
     }
     handleNewCostume (costume, fromCostumeLibrary, targetId) {
         const costumes = Array.isArray(costume) ? costume : [costume];

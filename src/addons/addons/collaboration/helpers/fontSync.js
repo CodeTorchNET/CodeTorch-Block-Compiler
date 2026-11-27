@@ -26,19 +26,21 @@ const roomCarriesFonts = () => meta().get(SHARED_KEY) === true;
 /**
  * Puts a font file in permanent storage, the way a normal save does.
  * @param {object} asset the font's asset
- * @returns {Promise<void>} done; failures are logged (the next editor autosave retries)
+ * @returns {Promise<?string>} the font's md5ext if it is not stored; failures are logged (the next editor autosave retries)
  */
 const upload = async asset => {
     const md5ext = `${asset.assetId}.${asset.dataFormat}`;
-    if (uploaded.has(md5ext) || asset.clean) return;
+    if (uploaded.has(md5ext) || asset.clean) return null;
     const storage = constants.mutableRefs.vm.runtime.storage;
     try {
         const response = await storage.store(asset.assetType, asset.dataFormat, asset.data, asset.assetId);
         if (response && response.status && response.status !== 'ok') throw new Error(response.code || 'refused');
         asset.clean = true;
         uploaded.add(md5ext);
+        return null;
     } catch (e) {
         console.warn(`[collaboration] could not store font ${md5ext}; the next save retries`, e);
+        return md5ext;
     }
 };
 
@@ -51,9 +53,9 @@ export function publishFonts () {
         if (!active || applying || constants.mutableRefs.isViewer || !constants.mutableRefs.ydoc) return;
         const fm = fontManager();
         if (!fm) return;
-        await Promise.all(fm.serializeAssets().map(upload));
+        const unstored = new Set((await Promise.all(fm.serializeAssets().map(upload))).filter(Boolean));
         if (!active || applying || !constants.mutableRefs.ydoc) return;
-        const list = localList();
+        const list = localList().filter(font => !font.md5ext || !unstored.has(font.md5ext));
         if (roomCarriesFonts() && sameList(list, roomList())) return;
         const shared = sharedFonts();
         const m = meta();

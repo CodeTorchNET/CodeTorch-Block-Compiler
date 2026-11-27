@@ -2,6 +2,10 @@
 @import "../../css/units.css";
 @import "../../css/z-index.css";
 
+.context-menu-boundary {
+    display: contents;
+}
+
 .context-menu {
     min-width: 130px;
     padding: 5px 0; /* The white strip at the top and bottom of the menu */

@@ -1,35 +1,61 @@
 import createThumbnail from './thumbnail';
 import getCostumeUrl from '../get-costume-url';
+import {arrayBufferToBase64} from '../tw-base64-utils';
+
+const COSTUME_NOT_LOADED = 'COSTUME_NOT_LOADED';
+
+const MIME_TYPES = {
+    svg: 'image/svg+xml',
+    png: 'image/png',
+    jpg: 'image/jpeg',
+    jpeg: 'image/jpeg'
+};
+
+/**
+ * The file a costume really stands for.
+ * @param {object} costume A VM costume
+ * @param {object} vm The VM, which adds the rotation center to a healthy SVG
+ * @returns {?{data: Uint8Array, dataFormat: string, mime: string}} The file, or null when there is no real file
+ */
+const costumeFile = (costume, vm) => {
+    let data;
+    let dataFormat;
+    let asset;
+    if (costume.broken) {
+        asset = costume.broken.asset;
+        if (!asset || !asset.data) return null;
+        data = asset.data;
+        dataFormat = costume.broken.dataFormat || asset.dataFormat;
+    } else {
+        asset = costume.asset;
+        if (!asset || !asset.data) return null;
+        data = vm.getExportedCostume(costume);
+        dataFormat = costume.dataFormat || asset.dataFormat;
+    }
+    dataFormat = (dataFormat || '').toLowerCase();
+    const mime = MIME_TYPES[dataFormat] || (asset.assetType && asset.assetType.contentType) || '';
+    return {data, dataFormat, mime};
+};
+
+const notLoadedError = () => {
+    const error = new Error('This costume couldn\'t load, so it can\'t go in the backpack.');
+    error.code = COSTUME_NOT_LOADED;
+    return error;
+};
 
 const costumePayload = (costume, vm) => {
-    // TODO is it ok to base64 encode SVGs? What about unicode text inside them?
-    const assetDataUrl = vm.getExportedCostumeBase64(costume);
-    const assetDataFormat = costume.dataFormat;
+    const file = costumeFile(costume, vm);
+    if (!file) return Promise.reject(notLoadedError());
+    if (!Object.prototype.hasOwnProperty.call(MIME_TYPES, file.dataFormat)) {
+        return Promise.reject(new Error(`Cannot serialize for format: ${file.dataFormat}`));
+    }
     const payload = {
         type: 'costume',
         name: costume.name,
-        // Params to be filled in below
-        mime: '',
-        body: '',
+        mime: MIME_TYPES[file.dataFormat],
+        body: arrayBufferToBase64(file.data),
         thumbnail: ''
     };
-
-    switch (assetDataFormat) {
-    case 'svg':
-        payload.mime = 'image/svg+xml';
-        payload.body = assetDataUrl;
-        break;
-    case 'png':
-        payload.mime = 'image/png';
-        payload.body = assetDataUrl;
-        break;
-    case 'jpg':
-        payload.mime = 'image/jpeg';
-        payload.body = assetDataUrl;
-        break;
-    default:
-        alert(`Cannot serialize for format: ${assetDataFormat}`); // eslint-disable-line
-    }
 
     // Do not generate the thumbnail from the raw asset. Instead use the getCostumeUrl
     // utility which inlines the fonts to make the thumbnail show the right fonts.
@@ -40,4 +66,8 @@ const costumePayload = (costume, vm) => {
     });
 };
 
-export default costumePayload;
+export {
+    costumePayload as default,
+    costumeFile,
+    COSTUME_NOT_LOADED
+};

@@ -4,6 +4,7 @@ import keyMirror from 'keymirror';
 
 import successImage from '../assets/icon--success.svg';
 import {TRUSTED_IFRAME_HOST} from '../brand';
+import {AssetSaveErrorContent, ProjectTooBigContent} from './ct-save-errors.jsx';
 
 const AlertTypes = keyMirror({
     STANDARD: null,
@@ -112,9 +113,25 @@ const alerts = [
         level: AlertLevels.SUCCESS
     },
     {
+        alertId: 'ctSafeOpen',
+        alertType: AlertTypes.STANDARD,
+        clearList: ['ctSafeOpen'],
+        closeButton: true,
+        content: (
+            <FormattedMessage
+                // eslint-disable-next-line max-len
+                defaultMessage="This project is paused so it can't freeze your browser. Press the green flag when you're ready to run it."
+                // eslint-disable-next-line max-len
+                description="Shown when a project that froze the editor last time it was opened is opened with its scripts stopped"
+                id="ct.alerts.safeOpen"
+            />
+        ),
+        level: AlertLevels.WARN
+    },
+    {
         alertId: 'creatingError',
         clearList: ['createSuccess', 'creating', 'createCopySuccess', 'creatingCopy',
-            'createRemixSuccess', 'creatingRemix', 'saveSuccess', 'saving'],
+            'createRemixSuccess', 'creatingRemix', 'saveSuccess', 'saving', 'ctAssetSaveError', 'ctProjectTooBig'],
         closeButton: true,
         content: (
             <FormattedMessage
@@ -128,7 +145,7 @@ const alerts = [
     {
         alertId: 'savingError',
         clearList: ['createSuccess', 'creating', 'createCopySuccess', 'creatingCopy',
-            'createRemixSuccess', 'creatingRemix', 'saveSuccess', 'saving'],
+            'createRemixSuccess', 'creatingRemix', 'saveSuccess', 'saving', 'ctAssetSaveError', 'ctProjectTooBig'],
         showDownload: true,
         showSaveNow: true,
         closeButton: true,
@@ -142,9 +159,59 @@ const alerts = [
         level: AlertLevels.WARN
     },
     {
+        alertId: 'ctAssetSaveError',
+        clearList: ['createSuccess', 'creating', 'createCopySuccess', 'creatingCopy',
+            'createRemixSuccess', 'creatingRemix', 'saveSuccess', 'saving', 'savingError',
+            'ctAssetSaveError', 'ctProjectTooBig'],
+        showDownload: true,
+        showSaveNow: true,
+        closeButton: true,
+        content: (
+            <FormattedMessage
+                defaultMessage="Project could not save."
+                description="Message indicating that project could not be saved"
+                id="gui.alerts.savingError"
+            />
+        ),
+        renderContent: data => <AssetSaveErrorContent summary={data.summary} />,
+        level: AlertLevels.WARN
+    },
+    {
+        alertId: 'ctProjectTooBig',
+        clearList: ['createSuccess', 'creating', 'createCopySuccess', 'creatingCopy',
+            'createRemixSuccess', 'creatingRemix', 'saveSuccess', 'saving', 'savingError',
+            'ctAssetSaveError', 'ctProjectTooBig'],
+        showDownload: true,
+        closeButton: true,
+        content: <ProjectTooBigContent />,
+        renderContent: data => (
+            <ProjectTooBigContent
+                limit={data.limit}
+                sizeBytes={data.sizeBytes}
+            />
+        ),
+        level: AlertLevels.WARN
+    },
+    {
+        alertId: 'ctSoundCompressed',
+        alertType: AlertTypes.STANDARD,
+        clearList: ['ctSoundCompressed'],
+        closeButton: true,
+        content: (
+            <FormattedMessage
+                defaultMessage="That sound was really big, so we made it smaller so your project can save."
+                description="Shown after uploading a long sound that was shrunk so it fits the size limit"
+                id="ct.alerts.soundCompressed"
+            />
+        ),
+        level: AlertLevels.SUCCESS,
+        maxDisplaySecs: 8
+    },
+    {
         alertId: 'saveSuccess',
         alertType: AlertTypes.INLINE,
-        clearList: ['saveSuccess', 'saving', 'savingError', 'twSaveToDiskSuccess',
+        clearList: ['saveSuccess', 'saving', 'savingError', 'ctAssetSaveError', 'ctProjectTooBig',
+            'twSaveToDiskSuccess',
             'twCreatingRestorePoint', 'twRestorePointSuccess', 'twRestorePointError'],
         content: (
             <FormattedMessage
@@ -176,7 +243,8 @@ const alerts = [
     {
         alertId: 'saving',
         alertType: AlertTypes.INLINE,
-        clearList: ['saveSuccess', 'saving', 'savingError', 'twSaveToDiskSuccess',
+        clearList: ['saveSuccess', 'saving', 'savingError', 'ctAssetSaveError', 'ctProjectTooBig',
+            'twSaveToDiskSuccess',
             'twCreatingRestorePoint', 'twRestorePointSuccess', 'twRestorePointError'],
         content: (
             <FormattedMessage
@@ -299,7 +367,7 @@ const alerts = [
         content: (
             <FormattedMessage
                 // eslint-disable-next-line max-len
-                defaultMessage="Live code editing is disabled (changes take effect only after rerunning the project). To enable it, go to Edit → Advanced Settings → Use Scratch Interpreter."
+                defaultMessage="Live code editing is disabled (changes take effect only after rerunning the project). To enable it, go to Edit → Advanced Settings → Disable Compiler."
                 description="Message indicating that Live Reload is disabled in this project."
                 id="gui.alerts.LiveReloadDisabledNotice"
             />

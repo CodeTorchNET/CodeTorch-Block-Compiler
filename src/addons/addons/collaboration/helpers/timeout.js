@@ -1,6 +1,7 @@
 import * as constants from './constants.js';
 import * as session from './session.js';
 import * as recorder from './recorder.js';
+import {setInRoom} from '../../../../lib/collab-room-link.js';
 
 let attachedListeners = false;
 
@@ -29,6 +30,7 @@ export function pauseForInactivity() {
     const provider = constants.mutableRefs.provider;
     if (!provider || !provider.shouldConnect) return;
     recorder.record('session.pause');
+    setInRoom(false);
     provider.disconnect();
 }
 

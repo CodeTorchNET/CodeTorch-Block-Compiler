@@ -72,6 +72,23 @@ export function applyStateFromYjs(target, yMap) {
     if (typeof volume === 'number' && volume !== target.volume) target.volume = volume;
 }
 
+/**
+ * Applies a size from the room without the VM's size fence.
+ * @param {RenderedTarget} target the sprite
+ * @param {number} size the size from the room, as a percentage
+ */
+function applyRemoteSize(target, size) {
+    if (target.isStage || typeof size !== 'number' || !Number.isFinite(size) || size === target.size) return;
+    target.size = size;
+    if (!target.renderer) return;
+    const {direction, scale} = target._getRenderedDirectionAndScale();
+    target.renderer.updateDrawableDirectionScale(target.drawableID, direction, scale);
+    if (target.visible) {
+        target.emitVisualChange();
+        target.runtime.requestRedraw();
+    }
+}
+
 export function applyTransformFromYjs(target, yMap) {
     const data = {};
     TRANSFORM_FIELDS.forEach(field => {
@@ -97,7 +114,7 @@ export function applyTransformFromYjs(target, yMap) {
         target.setXY(isXChanged ? data.x : target.x, isYChanged ? data.y : target.y, true);
     }
     if (Object.prototype.hasOwnProperty.call(data, 'direction')) target.setDirection(data.direction);
-    if (Object.prototype.hasOwnProperty.call(data, 'size')) target.setSize(data.size);
+    if (Object.prototype.hasOwnProperty.call(data, 'size')) applyRemoteSize(target, data.size);
     if (Object.prototype.hasOwnProperty.call(data, 'rotationStyle')) target.setRotationStyle(data.rotationStyle);
     if (Object.prototype.hasOwnProperty.call(data, 'visible')) target.setVisible(data.visible);
     if (Object.prototype.hasOwnProperty.call(data, 'draggable')) target.setDraggable(data.draggable);

@@ -7,18 +7,16 @@ export default async ({ addon, console, msg }) => {
     //if args emit = false bypass the confirm
     if (args.length > 1 && (args[1] === false)) return oldDeleteSprite.apply(this, args);
     if (addon.self.disabled) return oldDeleteSprite.apply(this, args);
-    const canDelete = confirm(msg("confirm"));
-    if (canDelete) return oldDeleteSprite.apply(this, args);
     const restoreDeletionState = Object.assign({}, addon.tab.redux.state.scratchGui.restoreDeletion);
-    setTimeout(
-      () =>
-        addon.tab.redux.dispatch({
-          type: "scratch-gui/restore-deletion/RESTORE_UPDATE",
-          state: restoreDeletionState,
-        }),
-      100
-    );
-    return Promise.resolve();
+    const deleted = addon.tab.confirm("", msg("confirm"), { useEditorClasses: true }).then((confirmed) => {
+      if (confirmed) return oldDeleteSprite.apply(this, args);
+      addon.tab.redux.dispatch({
+        type: "scratch-gui/restore-deletion/RESTORE_UPDATE",
+        state: restoreDeletionState,
+      });
+      return null;
+    });
+    return () => deleted.then((restore) => (restore ? restore() : undefined));
   };
   vm.deleteSprite = newDeleteSprite;
   vm.deleteSpriteNoWarning = oldDeleteSprite;

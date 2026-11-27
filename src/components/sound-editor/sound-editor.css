@@ -280,3 +280,30 @@ $border-radius: 0.25rem;
     background-color: rgba(255, 119, 0, 0.3);
     border-color: rgb(255, 119, 0);
 }
+
+/* A sound whose file couldn't load: a notice in the waveform's place, the same size. */
+.broken-notice {
+    flex-direction: column;
+    justify-content: center;
+    min-height: 160px;
+    padding: calc(2 * $space);
+    gap: $space;
+    text-align: center;
+}
+
+.broken-title {
+    font-size: 1rem;
+    font-weight: bold;
+    color: $text-primary;
+}
+
+.broken-detail {
+    max-width: 28rem;
+    color: $text-primary;
+    opacity: 0.75;
+}
+
+.round-button:disabled {
+    opacity: 0.5;
+    cursor: default;
+}

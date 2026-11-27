@@ -1,3 +1,5 @@
+import { hdEmbedSize } from "../../../lib/ct-hd-upload-size.js";
+
 export default async function ({ addon, console, msg }) {
   let mode = addon.settings.get("fitting");
 
@@ -132,15 +134,6 @@ export default async function ({ addon, console, msg }) {
       // We redraw the image into a canvas first, so that:
       // 1. We always embed a PNG file,
       // 2. EXIF metadata (such as location, if applicable) is discarded.
-      const canvas = document.createElement("canvas");
-      const ctx = canvas.getContext("2d");
-      canvas.width = dim.width;
-      canvas.height = dim.height;
-      ctx.drawImage(img, 0, 0);
-
-      URL.revokeObjectURL(img.src);
-      const dataURL = canvas.toDataURL();
-
       const originalDim = JSON.parse(JSON.stringify(dim));
 
       if (mode === "fit") {
@@ -159,6 +152,17 @@ export default async function ({ addon, console, msg }) {
           dim.width = 480;
         }
       } //Otherwise just leave the image the same size
+
+      const embedDim = hdEmbedSize(originalDim, dim);
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d");
+      canvas.width = embedDim.width;
+      canvas.height = embedDim.height;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(img, 0, 0, embedDim.width, embedDim.height);
+
+      URL.revokeObjectURL(img.src);
+      const dataURL = canvas.toDataURL();
 
       function getResizedWidthHeight(oldWidth, oldHeight) {
         const STAGE_WIDTH = 480;
@@ -221,9 +225,9 @@ export default async function ({ addon, console, msg }) {
               style="mix-blend-mode: normal;"
           >
             <image
-                width="${originalDim.width}"
-                height="${originalDim.height}"
-				transform="scale(${dim.width / originalDim.width},${dim.height / originalDim.height})"
+                width="${embedDim.width}"
+                height="${embedDim.height}"
+				transform="scale(${dim.width / embedDim.width},${dim.height / embedDim.height})"
                 xlink:href="${dataURL}"
             />
           </g>

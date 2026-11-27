@@ -20,6 +20,9 @@ import storage from './storage';
 import * as collabSnapshot from './collab-snapshot';
 import rewindController from './rewind/controller';
 import {loadRecoveredState, peekPendingRecovery} from './rewind/recover';
+import * as safeOpen from './ct-safe-open';
+import keepAudioRunning from './ct-audio-resume';
+import {showStandardAlert} from '../reducers/alerts';
 
 const {API_HOST, TRUSTED_IFRAME_HOST} = require('../lib/brand');
 
@@ -46,6 +49,7 @@ const vmManagerHOC = function (WrappedComponent) {
                 try {
                     this.audioEngine = new AudioEngine();
                     this.props.vm.attachAudioEngine(this.audioEngine);
+                    keepAudioRunning(this.audioEngine.audioContext);
                 } catch (e) {
                     log.error('could not create scratch-audio', e);
                 }
@@ -55,7 +59,7 @@ const vmManagerHOC = function (WrappedComponent) {
                 this.props.vm.initialized = true;
                 this.props.vm.setLocale(this.props.locale, this.props.messages);
             }
-            if (!this.props.isPlayerOnly && !this.props.isStarted) {
+            if (!this.props.isPlayerOnly && !this.props.isStarted && !safeOpen.isHeld()) {
                 this.props.vm.start();
             }
         }
@@ -64,13 +68,18 @@ const vmManagerHOC = function (WrappedComponent) {
                 (!prevProps.isLoadingWithId || !prevProps.fontsLoaded)) {
                 this.loadProject();
             }
-            if (!this.props.isPlayerOnly && !this.props.isStarted) {
+            if (!this.props.isPlayerOnly && !this.props.isStarted && !safeOpen.isHeld()) {
                 this.props.vm.start();
+            }
+            if (this.props.isStarted && !prevProps.isStarted && safeOpen.isHeld()) {
+                safeOpen.runtimeStarted(this.props.projectId);
             }
         }
         loadProject () {
  
             rewindController.projectUnloaded();
+            const held = !this.props.isPlayerOnly && safeOpen.beginLoad(this.props.projectId);
+            if (held) this.props.onShowSafeOpenAlert();
             this.props.vm.quit();
             return storage.loadCustomAchievementData()
                 .then(({accessToken, customAchievements}) => {
@@ -110,6 +119,9 @@ const vmManagerHOC = function (WrappedComponent) {
                             if (!this.props.isStarted) {
                                 setTimeout(() => this.props.vm.renderer.draw());
                             }
+                            if (!this.props.isPlayerOnly && !safeOpen.isHeld()) {
+                                safeOpen.runtimeStarted(this.props.projectId);
+                            }
                         })
                         .catch(e => {
                             if (recovery) recovery.failed = true;
@@ -133,6 +145,7 @@ const vmManagerHOC = function (WrappedComponent) {
                 onLoadedProject: onLoadedProjectProp,
                 onSaveProject,
                 onSetProjectUnchanged,
+                onShowSafeOpenAlert: _onShowSafeOpenAlert,
                 projectData,
                 isLoadingWithId: isLoadingWithIdProp,
                 vm,
@@ -162,6 +175,7 @@ const vmManagerHOC = function (WrappedComponent) {
         onError: PropTypes.func,
         onLoadedProject: PropTypes.func,
         onSaveProject: PropTypes.func,
+        onShowSafeOpenAlert: PropTypes.func,
         onSetProjectUnchanged: PropTypes.func,
         projectData: PropTypes.oneOfType([PropTypes.object, PropTypes.string]),
         projectId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
@@ -193,7 +207,8 @@ const vmManagerHOC = function (WrappedComponent) {
             dispatch(onLoadedProject(loadingState, canSave, true)),
         onSetProjectUnchanged: () => dispatch(setProjectUnchanged()),
         onSaveProject: () => dispatch(manualUpdateProject()),
-        onSetUsername: username => dispatch(setUsername(username))
+        onSetUsername: username => dispatch(setUsername(username)),
+        onShowSafeOpenAlert: () => dispatch(showStandardAlert('ctSafeOpen'))
     });
 
     const mergeProps = (stateProps, dispatchProps, ownProps) => Object.assign(

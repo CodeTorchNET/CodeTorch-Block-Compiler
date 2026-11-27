@@ -232,7 +232,7 @@ const InfiniteClones = props => (
         }
         help={
             <FormattedMessage
-                defaultMessage="Disables Scratch's 300 clone limit."
+                defaultMessage="Removes the 300 clone limit."
                 description="Infinite Clones setting help"
                 id="tw.settingsModal.infiniteClonesHelp"
             />
@@ -311,7 +311,7 @@ const DisableCompiler = props => (
         {...props}
         label={
             <FormattedMessage
-                defaultMessage="Use Scratch Interpreter"
+                defaultMessage="Disable Compiler"
                 description="Disable Compiler setting"
                 id="tw.settingsModal.disableCompiler"
             />
@@ -319,8 +319,7 @@ const DisableCompiler = props => (
         help={
             <FormattedMessage
                 // eslint-disable-next-line max-len
-                //defaultMessage="Disables the {APP_NAME} compiler. You may want to enable this while editing projects so that scripts update immediately. Otherwise, you should never enable this. (as it will run projects on Scratch's compiler, instead of {APP_NAME}'s making projects run ~50x slower)"
-                defaultMessage="Disables TurboWarp's compiler and uses the Scratch interpreter instead. The only time you should enable this is when you are editing projects and want scripts to update without having to restart the project. Otherwise, you should never enable this. (As Scratch's compiler runs projects 50x slower)"
+                defaultMessage="Disables the {APP_NAME} compiler and runs scripts in the much slower interpreter instead. The only time to turn this on is while editing, so changed scripts take effect without restarting the project. Otherwise, leave it off: projects can run around 50x slower with it on."
                 description="Disable Compiler help"
                 id="tw.settingsModal.disableCompilerHelp"
                 values={{
@@ -363,7 +362,7 @@ const CustomStageSize = ({
                     onSubmit={onStageHeightChange}
                     className={styles.customStageSizeInput}
                     type="number"
-                    min="480"
+                    min="280"
                     max="1024"
                     step="1"
                 />
@@ -385,7 +384,7 @@ const CustomStageSize = ({
         help={(
             <FormattedMessage
                 // eslint-disable-next-line max-len
-                defaultMessage="Changes the size of the Scratch stage from 480x360 to something else. Try 640x360 to make the stage widescreen. Very few projects will handle this properly."
+                defaultMessage="Changes the size of the stage from 480x360 to something else. Try 640x360 to make the stage widescreen. Very few projects will handle this properly."
                 description="Custom Stage Size option"
                 id="tw.settingsModal.customStageSizeHelp"
             />

@@ -32,8 +32,10 @@ export async function handleLocalSoundChange(targetId, [op, idParam, data]) {
     if ((op === 'add' || op === 'update') && realSound?.asset) {
         const isAssetChange = op === 'add' || (data && (data.assetId || data.md5ext));
         if (isAssetChange) {
-            uploaded = await helper.uploadCollaborationAsset(
+            const result = await helper.uploadCollaborationAssetResult(
                 constants.mutableRefs.vm.runtime, realSound.asset);
+            uploaded = helper.isStored(result, realSound.asset);
+            if (!uploaded) helper.reportUnstoredAssetsToUser([{asset: realSound.asset, error: result.error}]);
         }
     }
 
@@ -43,7 +45,7 @@ export async function handleLocalSoundChange(targetId, [op, idParam, data]) {
         try {
             switch (op) {
                 case 'add':
-                    if (realSound) {
+                    if (realSound && uploaded) {
                         ySoundData.set(realSound.id, helper.serializeSoundForYjs(realSound));
                         if (!ySoundOrder.toArray().includes(realSound.id)) {
                             const newIdx = target.getSounds().findIndex(s => s.id === realSound.id);

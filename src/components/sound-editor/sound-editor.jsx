@@ -137,6 +137,18 @@ const messages = defineMessages({
         id: 'gui.soundEditor.mute',
         description: 'Title of the button to apply the mute effect',
         defaultMessage: 'Mute'
+    },
+    brokenTitle: {
+        id: 'gui.soundEditor.brokenTitle',
+        description: 'Shown in place of the waveform when a sound\'s file could not be loaded or played',
+        defaultMessage: 'This sound couldn\'t load'
+    },
+    brokenDetail: {
+        id: 'gui.soundEditor.brokenDetail',
+        description: 'Explains a sound whose file could not be loaded: the project keeps the original file ' +
+            'and editing is turned off so it is not replaced',
+        defaultMessage: 'Your project keeps the original file, so reloading the page may bring it back. ' +
+            'Editing is turned off until then so the original doesn\'t get replaced.'
     }
 });
 
@@ -196,7 +208,7 @@ const SoundEditor = props => (
                 <div className={styles.buttonGroup}>
                     <button
                         className={styles.button}
-                        disabled={!props.canUndo}
+                        disabled={props.isBroken || !props.canUndo}
                         title={props.intl.formatMessage(messages.undo)}
                         onClick={props.onUndo}
                     >
@@ -208,7 +220,7 @@ const SoundEditor = props => (
                     </button>
                     <button
                         className={styles.button}
-                        disabled={!props.canRedo}
+                        disabled={props.isBroken || !props.canRedo}
                         title={props.intl.formatMessage(messages.redo)}
                         onClick={props.onRedo}
                     >
@@ -223,19 +235,21 @@ const SoundEditor = props => (
             <div className={styles.inputGroup}>
                 <IconButton
                     className={styles.toolButton}
+                    disabled={props.isBroken}
                     img={copyIcon}
                     title={props.intl.formatMessage(messages.copy)}
                     onClick={props.onCopy}
                 />
                 <IconButton
                     className={styles.toolButton}
-                    disabled={props.canPaste === false}
+                    disabled={props.isBroken || props.canPaste === false}
                     img={pasteIcon}
                     title={props.intl.formatMessage(messages.paste)}
                     onClick={props.onPaste}
                 />
                 <IconButton
                     className={classNames(styles.toolButton, styles.flipInRtl)}
+                    disabled={props.isBroken}
                     img={copyToNewIcon}
                     title={props.intl.formatMessage(messages.copyToNew)}
                     onClick={props.onCopyToNew}
@@ -243,28 +257,39 @@ const SoundEditor = props => (
             </div>
             <IconButton
                 className={styles.toolButton}
-                disabled={props.trimStart === null}
+                disabled={props.isBroken || props.trimStart === null}
                 img={deleteIcon}
                 title={props.intl.formatMessage(messages.delete)}
                 onClick={props.onDelete}
             />
         </div>
         <div className={styles.row}>
-            <div className={styles.waveformContainer}>
-                <Waveform
-                    data={props.chunkLevels}
-                    height={160}
-                    width={600}
-                />
-                <AudioSelector
-                    playhead={props.playhead}
-                    trimEnd={props.trimEnd}
-                    trimStart={props.trimStart}
-                    onPlay={props.onPlay}
-                    onSetTrim={props.onSetTrim}
-                    onStop={props.onStop}
-                />
-            </div>
+            {props.isBroken ? (
+                <div className={classNames(styles.waveformContainer, styles.brokenNotice)}>
+                    <div className={styles.brokenTitle}>
+                        {props.intl.formatMessage(messages.brokenTitle)}
+                    </div>
+                    <div className={styles.brokenDetail}>
+                        {props.intl.formatMessage(messages.brokenDetail)}
+                    </div>
+                </div>
+            ) : (
+                <div className={styles.waveformContainer}>
+                    <Waveform
+                        data={props.chunkLevels}
+                        height={160}
+                        width={600}
+                    />
+                    <AudioSelector
+                        playhead={props.playhead}
+                        trimEnd={props.trimEnd}
+                        trimStart={props.trimStart}
+                        onPlay={props.onPlay}
+                        onSetTrim={props.onSetTrim}
+                        onStop={props.onStop}
+                    />
+                </div>
+            )}
         </div>
         <div className={classNames(styles.row, styles.rowReverse)}>
             <div className={classNames(styles.roundButtonOuter, styles.inputGroup)}>
@@ -282,6 +307,7 @@ const SoundEditor = props => (
                 ) : (
                     <button
                         className={classNames(styles.roundButton, styles.playButton)}
+                        disabled={props.isBroken}
                         title={props.intl.formatMessage(messages.play)}
                         onClick={props.onPlay}
                     >
@@ -294,61 +320,70 @@ const SoundEditor = props => (
             </div>
             <div className={styles.effects}>
                 <IconButton
+                    disabled={props.isBroken}
                     className={styles.effectButton}
                     img={fasterIcon}
                     title={<FormattedMessage {...messages.faster} />}
                     onClick={props.onFaster}
                 />
                 <IconButton
+                    disabled={props.isBroken}
                     className={styles.effectButton}
                     img={slowerIcon}
                     title={<FormattedMessage {...messages.slower} />}
                     onClick={props.onSlower}
                 />
                 <IconButton
-                    disabled={props.tooLoud}
+                    disabled={props.isBroken || props.tooLoud}
                     className={classNames(styles.effectButton, styles.flipInRtl)}
                     img={louderIcon}
                     title={<FormattedMessage {...messages.louder} />}
                     onClick={props.onLouder}
                 />
                 <IconButton
+                    disabled={props.isBroken}
                     className={classNames(styles.effectButton, styles.flipInRtl)}
                     img={softerIcon}
                     title={<FormattedMessage {...messages.softer} />}
                     onClick={props.onSofter}
                 />
                 <IconButton
+                    disabled={props.isBroken}
                     className={classNames(styles.effectButton, styles.flipInRtl)}
                     img={muteIcon}
                     title={<FormattedMessage {...messages.mute} />}
                     onClick={props.onMute}
                 />
                 <IconButton
+                    disabled={props.isBroken}
                     className={styles.effectButton}
                     img={fadeInIcon}
                     title={<FormattedMessage {...messages.fadeIn} />}
                     onClick={props.onFadeIn}
                 />
                 <IconButton
+                    disabled={props.isBroken}
                     className={styles.effectButton}
                     img={fadeOutIcon}
                     title={<FormattedMessage {...messages.fadeOut} />}
                     onClick={props.onFadeOut}
                 />
                 <IconButton
+                    disabled={props.isBroken}
                     className={styles.effectButton}
                     img={reverseIcon}
                     title={<FormattedMessage {...messages.reverse} />}
                     onClick={props.onReverse}
                 />
                 <IconButton
+                    disabled={props.isBroken}
                     className={styles.effectButton}
                     img={robotIcon}
                     title={<FormattedMessage {...messages.robot} />}
                     onClick={props.onRobot}
                 />
                 <IconButton
+                    disabled={props.isBroken}
                     className={styles.effectButton}
                     img={echoIcon}
                     title={<FormattedMessage {...messages.echo} />}
@@ -356,7 +391,7 @@ const SoundEditor = props => (
                 />
             </div>
         </div>
-        <div className={styles.infoRow}>
+        {!props.isBroken && <div className={styles.infoRow}>
             <div className={styles.duration}>
                 {formatDuration(props.playhead, props.trimStart, props.trimEnd, props.duration)}
             </div>
@@ -376,18 +411,19 @@ const SoundEditor = props => (
                 )}
                 {` (${formatSoundSize(props.size)})`}
             </div>
-        </div>
+        </div>}
         {/* TODO: don't know whether this should be > or >=. Using >= for now to be safe */}
-        {props.size >= SOUND_BYTE_LIMIT && (
+        {!props.isBroken && props.size >= SOUND_BYTE_LIMIT && (
             <div className={classNames(styles.alert, styles.tooLarge)}>
                 <FormattedMessage
-                    defaultMessage="This sound may be too large to upload to Scratch."
-                    description="Message that appears when a sound exceeds the Scratch sound size limit."
-                    id="tw.tooLarge"
+                    // eslint-disable-next-line max-len
+                    defaultMessage="This sound is over 10 MB. New accounts can save sounds up to 10 MB and other accounts up to 25 MB. Try making it shorter."
+                    description="Message that appears when a sound is larger than the size new accounts can save."
+                    id="ct.soundEditor.tooLarge"
                 />
             </div>
         )}
-        {props.isStereo && (
+        {!props.isBroken && props.isStereo && (
             <div className={classNames(styles.alert, styles.stereo)}>
                 <FormattedMessage
                     defaultMessage="Editing this stereo sound will irreversibly convert it to mono."
@@ -408,6 +444,7 @@ SoundEditor.propTypes = {
     canUndo: PropTypes.bool.isRequired,
     chunkLevels: PropTypes.arrayOf(PropTypes.number).isRequired,
     intl: intlShape,
+    isBroken: PropTypes.bool,
     name: PropTypes.string.isRequired,
     onChangeName: PropTypes.func.isRequired,
     onContainerClick: PropTypes.func.isRequired,

@@ -108,6 +108,7 @@ import {setDraftState} from '../../reducers/draft';
 import {setProjectUnchanged} from '../../reducers/project-changed';
 import {discardDraft, publishDraft, startDraft} from '../../lib/draft';
 import draftMessages from '../draft/messages';
+import ctConfirm from '../ct-confirm/ct-confirm.jsx';
 
 const isTorchyEnabled = SettingsStore.getAddonEnabled('ai-integration');
 
@@ -153,6 +154,14 @@ MenuBarItemTooltip.propTypes = {
     id: PropTypes.string,
     place: PropTypes.oneOf(['top', 'bottom', 'left', 'right'])
 };
+
+const confirmMessages = defineMessages({
+    newProject: {
+        defaultMessage: 'New',
+        description: 'Menu bar item for creating a new project',
+        id: 'gui.menuBar.new'
+    }
+});
 
 const MenuItemTooltip = ({id, isRtl, children, className}) => (
     <ComingSoonTooltip
@@ -262,14 +271,22 @@ class MenuBar extends React.Component {
             // downloading or logging in first.
             // Note that if user is logged in and editing someone else's project,
             // they'll lose their work.
-            const readyToReplaceProject = this.props.confirmReadyToReplaceProject(
-                this.props.intl.formatMessage(sharedMessages.replaceProjectWarning)
-            );
             this.props.onRequestCloseFile();
-            if (readyToReplaceProject) {
-                this.props.onClickNew(this.props.canSave && this.props.canCreateNew);
-            }
-            this.props.onRequestCloseFile();
+            const {intl} = this.props;
+            this.props.confirmReadyToReplaceProject(
+                intl.formatMessage(sharedMessages.replaceProjectWarning),
+                message => ctConfirm({
+                    intl,
+                    title: intl.formatMessage(confirmMessages.newProject),
+                    message,
+                    danger: true,
+                    isRtl: this.props.isRtl
+                })
+            ).then(readyToReplaceProject => {
+                if (readyToReplaceProject) {
+                    this.props.onClickNew(this.props.canSave && this.props.canCreateNew);
+                }
+            });
         }
     }
     handleClickNewWindow () {
@@ -337,14 +354,22 @@ class MenuBar extends React.Component {
     }
     handleClickPublishDraft () {
         this.props.onRequestCloseFile();
-        // eslint-disable-next-line no-alert
-        if (!confirm(this.props.intl.formatMessage(draftMessages.confirmPublish))) return;
-        if (this.props.projectChanged && this.props.canSave) {
-            this.publishAfterSave = true;
-            this.props.autoUpdateProject();
-        } else {
-            this.publishDraftNow();
-        }
+        const {intl} = this.props;
+        ctConfirm({
+            intl,
+            title: intl.formatMessage(draftMessages.publishMenuItem),
+            message: intl.formatMessage(draftMessages.confirmPublish),
+            okLabel: intl.formatMessage(draftMessages.publishMenuItem),
+            isRtl: this.props.isRtl
+        }).then(confirmed => {
+            if (!confirmed) return;
+            if (this.props.projectChanged && this.props.canSave) {
+                this.publishAfterSave = true;
+                this.props.autoUpdateProject();
+            } else {
+                this.publishDraftNow();
+            }
+        });
     }
     publishDraftNow () {
         const projectId = this.props.projectId;
@@ -358,14 +383,23 @@ class MenuBar extends React.Component {
     }
     handleClickDiscardDraft () {
         this.props.onRequestCloseFile();
-        // eslint-disable-next-line no-alert
-        if (!confirm(this.props.intl.formatMessage(draftMessages.confirmDiscard))) return;
-        discardDraft(this.props.projectId)
-            .then(() => {
-                this.props.onSetProjectUnchanged();
-                location.reload();
-            })
-            .catch(() => this.props.onShowAlert('draftError'));
+        const {intl} = this.props;
+        ctConfirm({
+            intl,
+            title: intl.formatMessage(draftMessages.discardMenuItem),
+            message: intl.formatMessage(draftMessages.confirmDiscard),
+            okLabel: intl.formatMessage(draftMessages.discardMenuItem),
+            danger: true,
+            isRtl: this.props.isRtl
+        }).then(confirmed => {
+            if (!confirmed) return;
+            discardDraft(this.props.projectId)
+                .then(() => {
+                    this.props.onSetProjectUnchanged();
+                    location.reload();
+                })
+                .catch(() => this.props.onShowAlert('draftError'));
+        });
     }
     handleClickSeeCommunity (waitForUpdate) {
         if (this.props.shouldSaveBeforeTransition()) {

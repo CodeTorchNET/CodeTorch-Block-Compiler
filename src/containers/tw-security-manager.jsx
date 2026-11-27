@@ -298,6 +298,10 @@ class TWSecurityManagerComponent extends React.Component {
                 noteRefusedExtension({url, id: extensionID, placeholder: true, reason: classifyExtension(extensionID)});
                 return createPlaceholderExtension(extensionID, blocks, lookup, this.placeholderLabel());
             }
+            if (!url && !extensionManager.isBuiltinExtension(extensionID)) {
+                noteRefusedExtension({id: extensionID, placeholder: true});
+                return createPlaceholderExtension(extensionID, blocks, lookup, this.placeholderLabel());
+            }
             return null;
         };
         this.props.vm.runtime.on('RUNTIME_DISPOSED', this.handleRuntimeDisposed);
@@ -657,6 +661,7 @@ TWSecurityManagerComponent.propTypes = {
             })
         }).isRequired,
         extensionManager: PropTypes.shape({
+            isBuiltinExtension: PropTypes.func,
             securityManager: PropTypes.shape(
                 SECURITY_MANAGER_METHODS.reduce((obj, method) => {
                     obj[method] = PropTypes.func.isRequired;

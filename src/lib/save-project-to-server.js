@@ -5,6 +5,21 @@ import xhr from 'xhr';
 import storage from '../lib/storage';
 import rewindHooks from './rewind/hooks';
 import {COPY_CHANGED, draftSaveHeaders} from './draft';
+import {ProjectTooBigError, isSizeRefusal, utf8ByteLength} from './ct-save-errors';
+import {refreshProjectToken} from './ct-token-refresh';
+
+/**
+ * @param {object} response the xhr response
+ * @returns {?string} the `message` of its JSON body, if any
+ */
+const serverMessage = response => {
+    try {
+        const body = JSON.parse(response.body);
+        return body && typeof body.message === 'string' ? body.message : null;
+    } catch (e) {
+        return null;
+    }
+};
 
 /**
  * Whether the API refused the save until a captcha is solved.
@@ -24,7 +39,6 @@ const needsCaptcha = response => {
 
 /**
  * Save a project JSON to the project server.
- * This should eventually live in scratch-www.
  * @param {number} projectId the ID of the project, null if a new project.
  * @param {object} vmState the JSON project representation.
  * @param {object} params the request params.
@@ -78,8 +92,18 @@ export default function (projectId, vmState, params) {
             Object.assign(opts.headers, rewindHooks.saveHeaders(), draftSaveHeaders(projectId));
         }
 
-        const send = () => new Promise((resolve, reject) => {
+        const sendOnce = () => new Promise((resolve, reject) => {
             xhr(opts, (err, response) => (err ? reject(err) : resolve(response)));
+        });
+        let refreshedToken = false;
+        const send = () => sendOnce().then(response => {
+            if (response.statusCode !== 401 || refreshedToken) return response;
+            refreshedToken = true;
+            return refreshProjectToken(storage, token).then(fresh => {
+                if (!fresh) return response;
+                opts.headers.Authorization = `Bearer ${fresh}`;
+                return sendOnce();
+            });
         });
 
         return send()
@@ -100,7 +124,14 @@ export default function (projectId, vmState, params) {
                     }
                     if (changed) throw COPY_CHANGED;
                 }
-                if (response.statusCode !== 200) throw response.statusCode;
+                if (response.statusCode !== 200) {
+                    const message = serverMessage(response);
+                    if (isSizeRefusal(response.statusCode, message)) {
+                        const size = typeof vmState === 'string' ? utf8ByteLength(vmState) : null;
+                        throw new ProjectTooBigError(response.statusCode, message, size);
+                    }
+                    throw response.statusCode;
+                }
                 // Since we didn't set json: true, we have to parse manually
                 const body = JSON.parse(response.body);
                 if (queryParams.is_remix) {

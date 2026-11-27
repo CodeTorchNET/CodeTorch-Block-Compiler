@@ -3,7 +3,7 @@ import React from 'react';
 import {defineMessages, FormattedMessage, injectIntl, intlShape} from 'react-intl';
 import styles from './ct-pm-settings.css';
 
-import {isAdvancedBlocksAllowed, isAdvancedEverythingAllowed} from '../../lib/ct-url-flags.js';
+import {isAdvancedBlocksAllowed, isAdvancedEverythingAllowed, isSnapAllowed} from '../../lib/ct-url-flags.js';
 
 /* eslint-disable max-len */
 const messages = defineMessages({
@@ -290,7 +290,7 @@ class CTAdvancedBlocksSettings extends React.Component {
                         }
                     />
                 )}
-                {allowed && (
+                {allowed && isSnapAllowed() && (
                     <BooleanSetting
                         value={!!snapshot.effective.snap}
                         onChange={this.handleSnap}
@@ -341,7 +341,7 @@ class CTAdvancedBlocksSettings extends React.Component {
                         }
                     />
                 )}
-                {snapshot.origin && (
+                {snapshot.origin && !fromSnap && (
                     <BooleanSetting
                         value={!snapshot.quirks}
                         onChange={this.handleCodeTorchBehaviour}

@@ -12,8 +12,12 @@ import {
     costumePayload,
     spritePayload,
     codePayload,
+    countLocalOnlyItems,
+    moveLocalBackpackToAccount,
     LOCAL_API
 } from '../lib/backpack-api';
+import {SOUND_NOT_LOADED} from '../lib/backpack/sound-payload';
+import {COSTUME_NOT_LOADED} from '../lib/backpack/costume-payload';
 import DragConstants from '../lib/drag-constants';
 import DropAreaHOC from '../lib/drop-area-hoc.jsx';
 
@@ -29,8 +33,22 @@ const messages = defineMessages({
         defaultMessage: 'New name:',
         description: 'Renaming a backpack item',
         id: 'tw.backpack.rename'
+    },
+    soundNotLoaded: {
+        defaultMessage: 'This sound couldn\'t load, so it can\'t go in your backpack. ' +
+            'Reload the page to try again.',
+        description: 'Shown in the backpack when someone drags in a sound whose file could not be loaded',
+        id: 'ct.backpack.soundNotLoaded'
+    },
+    costumeNotLoaded: {
+        defaultMessage: 'This costume couldn\'t load, so it can\'t go in your backpack. ' +
+            'Reload the page to try again.',
+        description: 'Shown in the backpack when someone drags in a costume whose file could not be loaded',
+        id: 'ct.backpack.costumeNotLoaded'
     }
 });
+
+const errorText = error => ((error && error.message) ? error.message : `${error}`);
 
 class Backpack extends React.Component {
     constructor (props) {
@@ -46,7 +64,9 @@ class Backpack extends React.Component {
             'handleMouseLeave',
             'handleBlockDragEnd',
             'handleBlockDragUpdate',
-            'handleMore'
+            'handleMore',
+            'handleMoveLocal',
+            'handleDismissNotice'
         ]);
         this.state = {
             // While the DroppableHOC manages drop interactions for asset tiles,
@@ -59,7 +79,9 @@ class Backpack extends React.Component {
             moreToLoad: false,
             loading: false,
             expanded: false,
-            contents: []
+            contents: [],
+            localCount: 0,
+            notice: null
         };
 
         // If a host is given, add it as a web source to the storage module
@@ -85,7 +107,7 @@ class Backpack extends React.Component {
     }
     handleToggle () {
         const newState = !this.state.expanded;
-        this.setState({expanded: newState, contents: []}, () => {
+        this.setState({expanded: newState, contents: [], notice: null}, () => {
             // Emit resize on window to get blocks to resize
             window.dispatchEvent(new Event('resize'));
         });
@@ -95,11 +117,39 @@ class Backpack extends React.Component {
     }
     handleError (error) {
         this.setState({
-            error: `${error}`,
+            error: errorText(error),
             loading: false
         });
         // Log error to console and make the Promise reject.
         throw error;
+    }
+    handleActionError (error) {
+        let notice;
+        if (error && error.code === SOUND_NOT_LOADED) {
+            notice = this.props.intl.formatMessage(messages.soundNotLoaded);
+        } else if (error && error.code === COSTUME_NOT_LOADED) {
+            notice = this.props.intl.formatMessage(messages.costumeNotLoaded);
+        } else {
+            notice = errorText(error);
+        }
+        this.setState({
+            notice,
+            loading: false
+        });
+        // eslint-disable-next-line no-console
+        console.error(error);
+    }
+    handleDismissNotice () {
+        this.setState({notice: null});
+    }
+    async handleMoveLocal () {
+        this.setState({loading: true, notice: null});
+        try {
+            await moveLocalBackpackToAccount();
+        } catch (error) {
+            this.setState({notice: errorText(error)});
+        }
+        this.setState({contents: [], loading: false}, () => this.getContents());
     }
     handleDrop (dragInfo) {
         let payloader = null;
@@ -144,10 +194,11 @@ class Backpack extends React.Component {
                 });
                 this.setState({
                     loading: false,
+                    notice: null,
                     contents: [item].concat(this.state.contents)
                 });
             } catch (error) {
-                this.handleError(error);
+                this.handleActionError(error);
             }
         });
     }
@@ -166,7 +217,7 @@ class Backpack extends React.Component {
                     });
                 })
                 .catch(error => {
-                    this.handleError(error);
+                    this.handleActionError(error);
                 });
         });
     }
@@ -194,7 +245,7 @@ class Backpack extends React.Component {
                     });
                 })
                 .catch(error => {
-                    this.handleError(error);
+                    this.handleActionError(error);
                 });
         });
     }
@@ -214,6 +265,10 @@ class Backpack extends React.Component {
                             moreToLoad: contents.length === this.state.itemsPerPage,
                             loading: false
                         });
+                        return countLocalOnlyItems();
+                    })
+                    .then(localCount => {
+                        this.setState({localCount});
                     })
                     .catch(error => {
                         this.handleError(error);
@@ -264,7 +319,11 @@ class Backpack extends React.Component {
                 error={this.state.error}
                 expanded={this.state.expanded}
                 loading={this.state.loading}
+                localCount={this.state.localCount}
+                notice={this.state.notice}
                 showMore={this.state.moreToLoad}
+                onDismissNotice={this.handleDismissNotice}
+                onMoveLocal={this.handleMoveLocal}
                 onDelete={this.handleDelete}
                 onRename={this.handleRename}
                 onDrop={this.handleDrop}

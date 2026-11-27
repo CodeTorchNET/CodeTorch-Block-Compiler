@@ -23,7 +23,7 @@ class Controls extends React.Component {
     }
 
     handleGreenFlagClick (e) {
-        if (!this.props.disableCompiler && !this.state.showedPopup) {
+        if (!this.props.isPlayerOnly && !this.props.disableCompiler && !this.state.showedPopup) {
             this.setState({showedPopup: true});
             this.props.onShowSaveErrorAlert();
         }
@@ -61,6 +61,7 @@ class Controls extends React.Component {
             projectRunning,
             turbo,
             disableCompiler,
+            isPlayerOnly,
             onShowSaveErrorAlert,
             onGreenFlagClickAnalytics,
             ...props
@@ -87,6 +88,7 @@ Controls.propTypes = {
     isSmall: PropTypes.bool,
     vm: PropTypes.instanceOf(VM).isRequired,
     disableCompiler: PropTypes.bool.isRequired,
+    isPlayerOnly: PropTypes.bool,
     onShowSaveErrorAlert: PropTypes.func.isRequired,
     onGreenFlagClickAnalytics: PropTypes.func.isRequired
 };
@@ -97,7 +99,8 @@ const mapStateToProps = state => ({
     framerate: state.scratchGui.tw.framerate,
     interpolation: state.scratchGui.tw.interpolation,
     turbo: state.scratchGui.vmStatus.turbo,
-    disableCompiler: !state.scratchGui.tw.compilerOptions.enabled
+    disableCompiler: !state.scratchGui.tw.compilerOptions.enabled,
+    isPlayerOnly: state.scratchGui.mode.isPlayerOnly
 });
 
 const mapDispatchToProps = dispatch => ({

@@ -39,6 +39,7 @@ class Monitor extends React.Component {
         super(props);
         bindAll(this, [
             'handleDragEnd',
+            'keepOnStage',
             'handleDragStart',
             'handleHide',
             'handleNextMode',
@@ -84,6 +85,9 @@ class Monitor extends React.Component {
         }
         this.element.style.top = `${rect.upperStart.y}px`;
         this.element.style.left = `${rect.upperStart.x}px`;
+        if (this.props.draggable && this.props.keepOnStage) {
+            this.keepOnStage(rect.upperStart.x, rect.upperStart.y);
+        }
     }
     shouldComponentUpdate (nextProps, nextState) {
         if (nextState !== this.state) {
@@ -116,6 +120,27 @@ class Monitor extends React.Component {
     componentWillUnmount () {
         this.props.removeMonitorRect(this.props.id);
     }
+    /**
+     * After the stage shrinks, move this monitor back inside it if it now overflows.
+     * @param {number} x Current left edge in stage pixels
+     * @param {number} y Current top edge in stage pixels
+     */
+    keepOnStage (x, y) {
+        const {stageWidth, stageHeight} = this.props.vm.runtime;
+        const width = Math.min(this.element.offsetWidth, stageWidth);
+        const height = Math.min(this.element.offsetHeight, stageHeight);
+        const newX = Math.max(0, Math.min(x, stageWidth - width));
+        const newY = Math.max(0, Math.min(y, stageHeight - height));
+        if (Math.abs(newX - x) < 1 && Math.abs(newY - y) < 1) return;
+        this.element.style.top = `${newY}px`;
+        this.element.style.left = `${newX}px`;
+        this.props.onDragEnd(this.props.id, newX, newY);
+        this.props.vm.runtime.requestUpdateMonitor({
+            id: this.props.id,
+            x: newX,
+            y: newY
+        });
+    }
     handleDragStart () {
         this.setState({isDragging: true});
     }
@@ -131,8 +156,8 @@ class Monitor extends React.Component {
             newY = parseInt(this.element.style.top, 10) || 0;
         }
 
-        newX += x;
-        newY += y;
+        newX = Math.round(newX + x);
+        newY = Math.round(newY + y);
 
         this.element.style.top = `${newY}px`;
         this.element.style.left = `${newX}px`;
@@ -258,6 +283,7 @@ class Monitor extends React.Component {
                     width={this.props.width}
                     onDragEnd={this.handleDragEnd}
                     onDragStart={this.handleDragStart}
+                    stageScale={this.props.stageScale}
                     isDragging={this.state.isDragging}
                     onExport={isList ? this.handleExport : null}
                     onImport={isList ? this.handleImport : null}
@@ -276,6 +302,7 @@ class Monitor extends React.Component {
 Monitor.propTypes = {
     addMonitorRect: PropTypes.func.isRequired,
     draggable: PropTypes.bool,
+    keepOnStage: PropTypes.bool,
     height: PropTypes.number,
     id: PropTypes.string.isRequired,
     intl: intlShape,
@@ -292,6 +319,7 @@ Monitor.propTypes = {
     params: PropTypes.object, // eslint-disable-line react/no-unused-prop-types, react/forbid-prop-types
     removeMonitorRect: PropTypes.func.isRequired,
     resizeMonitorRect: PropTypes.func.isRequired,
+    stageScale: PropTypes.number,
     spriteName: PropTypes.string, // eslint-disable-line react/no-unused-prop-types
     targetId: PropTypes.string,
     theme: PropTypes.instanceOf(Theme),

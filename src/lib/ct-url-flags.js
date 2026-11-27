@@ -39,10 +39,11 @@ const parseBooleanParam = (params, name, defaultValue) => {
 const MINIMAL_PARAM = 'minimal';
 const LESSON_PARAM = 'lesson';
 const ADVANCED_BLOCKS_PARAM = 'advancedBlocks';
+const SNAP_PARAM = 'snap';
 
 /**
  * @param {URLSearchParams} params Parsed search parameters
- * @returns {{useJIT: boolean, minimal: boolean, chat: boolean, lesson: boolean, advancedBlocks: boolean}} Parsed flags
+ * @returns {{useJIT: boolean, minimal: boolean, chat: boolean, lesson: boolean, advancedBlocks: boolean, advancedEssentialsOnly: boolean, snap: boolean}} Parsed flags
  */
 const parseFlags = params => ({
     // ?useJIT=false turns off the compiler. There is intentionally no ?useJIT=true behaviour.
@@ -53,7 +54,8 @@ const parseFlags = params => ({
     chat: parseBooleanParam(params, 'chat', true),
     lesson: parseBooleanParam(params, LESSON_PARAM, false),
     advancedBlocks: parseBooleanParam(params, ADVANCED_BLOCKS_PARAM, true),
-    advancedEssentialsOnly: params.get(ADVANCED_BLOCKS_PARAM) === 'essentials'
+    advancedEssentialsOnly: params.get(ADVANCED_BLOCKS_PARAM) === 'essentials',
+    snap: parseBooleanParam(params, SNAP_PARAM, true)
 });
 
 const urlParams = readSearchParams();
@@ -87,6 +89,11 @@ const isAdvancedBlocksAllowed = () => flags.advancedBlocks;
 const isAdvancedEverythingAllowed = () => !flags.advancedEssentialsOnly;
 
 /**
+ * @returns {boolean} False if ?snap=off.
+ */
+const isSnapAllowed = () => flags.snap;
+
+/**
  * @returns {boolean} True if the editor is running inside a Learning Path lesson.
  */
 const isLessonMode = () => flags.lesson;
@@ -113,6 +120,9 @@ const applyPersistentFlags = searchParams => {
     } else if (flags.advancedEssentialsOnly) {
         searchParams.set(ADVANCED_BLOCKS_PARAM, 'essentials');
     }
+    if (!flags.snap) {
+        searchParams.set(SNAP_PARAM, 'off');
+    }
     return searchParams;
 };
 
@@ -125,6 +135,7 @@ export {
     isCursorChatEnabled,
     isLessonMode,
     isAdvancedBlocksAllowed,
+    isSnapAllowed,
     getLessonId,
     applyPersistentFlags,
     MINIMAL_PARAM,

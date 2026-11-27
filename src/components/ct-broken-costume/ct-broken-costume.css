@@ -1,0 +1,26 @@
+@import "../../css/colors.css";
+@import "../../css/units.css";
+
+/* A costume whose file couldn't load: a notice in the paint editor's place. */
+.notice {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: calc(2 * $space);
+    gap: $space;
+    text-align: center;
+}
+
+.title {
+    font-size: 1rem;
+    font-weight: bold;
+    color: $text-primary;
+}
+
+.detail {
+    max-width: 28rem;
+    color: $text-primary;
+    opacity: 0.75;
+}

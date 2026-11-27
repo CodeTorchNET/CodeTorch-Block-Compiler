@@ -72,10 +72,9 @@ class Storage extends ScratchStorage {
     /**
      * Ask the embedding page for the user's credentials.
      * @param {object} [options] Options
-     * @param {boolean} [options.acceptSignedOut] Also settle on an answer with an empty token
-     * (the user is not signed in) instead of waiting for one with a token
-     * @param {number} [options.timeoutMs] Reject with Error('auth-timeout') after this long; the
-     * message listener is removed then too
+     * @param {boolean} [options.acceptSignedOut] acceptSignedOut
+     * @param {number} [options.timeoutMs] timeoutMs
+     * @param {boolean} [options.refresh] refresh
      * @returns {Promise<{token: string, username: string, accessKey: ?string}>} The credentials
      */
     async loadAccessToken (options) {
@@ -86,7 +85,9 @@ class Storage extends ScratchStorage {
         if (!isStandAlone) {
             const trustedOrigin = TRUSTED_IFRAME_HOST;
 
-            window.parent.postMessage({type: 'block-compiler-action', action: 'JWT_AUTH_REQUEST'}, trustedOrigin);
+            const request = {type: 'block-compiler-action', action: 'JWT_AUTH_REQUEST'};
+            if (options && options.refresh) request.refresh = true;
+            window.parent.postMessage(request, trustedOrigin);
 
             creds = await new Promise((resolve, reject) => {
                 let timer = null;

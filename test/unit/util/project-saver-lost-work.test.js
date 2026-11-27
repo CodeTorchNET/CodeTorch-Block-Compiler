@@ -18,11 +18,29 @@ const makeSaver = (props = {}) => {
         onAutoUpdateProject: jest.fn(),
         onUpdateProjectData: jest.fn(() => Promise.resolve({id: 100})),
         onSetProjectThumbnailer: jest.fn(),
-        onSetProjectSaver: jest.fn()
+        onSetProjectSaver: jest.fn(),
+        onSetCloudSaveable: jest.fn()
     }, props));
     saver.componentDidMount();
     return {saver, vm};
 };
+
+describe('the saver reports whether the project is saved to CodeTorch', () => {
+    test('on mount, when it changes, and false on unmount', () => {
+        const onSetCloudSaveable = jest.fn();
+        const {saver} = makeSaver({isShowingSaveable: true, onSetCloudSaveable});
+        expect(onSetCloudSaveable).toHaveBeenLastCalledWith(true);
+        const prev = saver.props;
+        saver.props = Object.assign({}, prev, {isShowingSaveable: false});
+        saver.componentDidUpdate(prev);
+        expect(onSetCloudSaveable).toHaveBeenLastCalledWith(false);
+        onSetCloudSaveable.mockClear();
+        saver.componentDidUpdate(saver.props);
+        expect(onSetCloudSaveable).not.toHaveBeenCalled();
+        saver.componentWillUnmount();
+        expect(onSetCloudSaveable).toHaveBeenLastCalledWith(false);
+    });
+});
 
 describe('the saver does not lose work', () => {
     beforeEach(() => jest.useFakeTimers());
@@ -69,6 +87,35 @@ describe('the saver does not lose work', () => {
             throw new Error('cannot serialize');
         };
         await expect(saver.storeProject(100)).rejects.toThrow('cannot serialize');
+    });
+});
+
+describe('a save that failed while offline', () => {
+    beforeEach(() => {
+        global.window = new EventTarget();
+    });
+    afterEach(() => {
+        delete global.window;
+    });
+
+    test('is tried again as soon as the connection comes back', () => {
+        const onAutoUpdateProject = jest.fn();
+        const {saver} = makeSaver({onAutoUpdateProject, projectChanged: true, isShowingSaveable: true});
+        window.dispatchEvent(new Event('online'));
+        expect(onAutoUpdateProject).toHaveBeenCalledTimes(1);
+        saver.componentWillUnmount();
+        window.dispatchEvent(new Event('online'));
+        expect(onAutoUpdateProject).toHaveBeenCalledTimes(1);
+    });
+
+    test('not while a save is running, nor when there is nothing to save', () => {
+        const onAutoUpdateProject = jest.fn();
+        const busy = makeSaver({onAutoUpdateProject, projectChanged: true, isShowingSaveable: true, isUpdating: true});
+        const clean = makeSaver({onAutoUpdateProject, projectChanged: false, isShowingSaveable: true});
+        window.dispatchEvent(new Event('online'));
+        expect(onAutoUpdateProject).not.toHaveBeenCalled();
+        busy.saver.componentWillUnmount();
+        clean.saver.componentWillUnmount();
     });
 });
 

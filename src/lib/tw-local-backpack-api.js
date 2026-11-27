@@ -3,6 +3,7 @@ import md5 from 'js-md5';
 import {soundThumbnail} from './backpack/sound-payload';
 import {arrayBufferToBase64, base64ToArrayBuffer} from './tw-base64-utils';
 import {requestPersistentStorage} from './tw-persistent-storage';
+import {cacheBackpackAsset} from './ct-backpack-assets';
 
 // Special constants -- do not change without care.
 const DATABASE_NAME = 'TW_Backpack';
@@ -39,16 +40,7 @@ const idbItemToBackpackItem = item => {
     }
 
     if (assetType) {
-        const extension = assetType.runtimeFormat;
-        const itemMD5 = item.bodyMD5;
-        const md5ext = `${itemMD5}.${extension}`;
-        item.body = md5ext;
-        storage.builtinHelper._store(
-            assetType,
-            extension,
-            new Uint8Array(item.bodyData),
-            itemMD5
-        );
+        item.body = cacheBackpackAsset(storage, assetType, item.mime, new Uint8Array(item.bodyData), item.bodyMD5);
     }
 
     return item;
@@ -212,9 +204,50 @@ const updateBackpackObject = async ({
     return backpackItem;
 };
 
+/**
+ * @returns {Promise<number>} How many items this browser's backpack holds
+ */
+const countBackpackItems = async () => {
+    let count = 0;
+    await runTransaction('readonly', 'Counting items', (store, withErrorHandling) => {
+        const request = store.count();
+        request.onsuccess = withErrorHandling(() => {
+            count = request.result;
+        });
+    });
+    return count;
+};
+
+/**
+ * Every item as a save payload, oldest first, for moving the backpack to the account: {id, type, mime, name, body, thumbnail} with base64 strings.
+ * @returns {Promise<object[]>} The items
+ */
+const getBackpackPayloads = async () => {
+    const idbItems = [];
+    await runTransaction('readonly', 'Reading items', (store, withErrorHandling) => {
+        const request = store.openCursor(null, 'next');
+        request.onsuccess = withErrorHandling(() => {
+            const cursor = request.result;
+            if (!cursor) return;
+            idbItems.push(cursor.value);
+            cursor.continue();
+        });
+    });
+    return idbItems.map(item => ({
+        id: `${item.id}`,
+        type: item.type,
+        mime: item.mime,
+        name: item.name,
+        body: arrayBufferToBase64(item.bodyData),
+        thumbnail: item.thumbnailData ? arrayBufferToBase64(item.thumbnailData) : ''
+    }));
+};
+
 export default {
     getBackpackContents,
     saveBackpackObject,
     deleteBackpackObject,
-    updateBackpackObject
+    updateBackpackObject,
+    countBackpackItems,
+    getBackpackPayloads
 };

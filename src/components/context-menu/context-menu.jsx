@@ -4,11 +4,19 @@ import classNames from 'classnames';
 
 import styles from './context-menu.css';
 
+const stopPropagation = e => e.stopPropagation();
+
 const StyledContextMenu = props => (
-    <ContextMenu
-        {...props}
-        className={styles.contextMenu}
-    />
+    <div
+        className={styles.contextMenuBoundary}
+        onMouseDown={stopPropagation}
+        onTouchStart={stopPropagation}
+    >
+        <ContextMenu
+            {...props}
+            className={styles.contextMenu}
+        />
+    </div>
 );
 
 const StyledMenuItem = props => (

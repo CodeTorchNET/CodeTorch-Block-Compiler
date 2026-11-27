@@ -3,6 +3,8 @@ import {withCloudMuted} from '../../../../lib/cloud-mute.js';
 import * as Y from 'yjs';
 import * as transformSync from './transformSync.js';
 import ctPmSidecar from 'scratch-vm/src/ct-pm/sidecar';
+import {encodeStorage} from './extensionStorageSync.js';
+import {isStored, reportUnstoredAssets, uploadRoomAsset} from './assetUpload.js';
 
 const targetNameIdCache = new Map();
 
@@ -280,15 +282,16 @@ export function deserializeCommentFromYjs(yCommentMap) {
 }
 
 export function serializeCostumeForYjs(costume) {
+    const src = costume.broken || costume;
     const yCostumeMap = new Y.Map();
     yCostumeMap.set('id', costume.id);
     yCostumeMap.set('name', costume.name);
-    yCostumeMap.set('assetId', costume.assetId);
-    yCostumeMap.set('dataFormat', costume.dataFormat);
-    yCostumeMap.set('md5ext', costume.md5 || `${costume.assetId}.${costume.dataFormat}`);
-    yCostumeMap.set('rotationCenterX', costume.rotationCenterX);
-    yCostumeMap.set('rotationCenterY', costume.rotationCenterY);
-    yCostumeMap.set('bitmapResolution', costume.bitmapResolution || 1);
+    yCostumeMap.set('assetId', src.assetId);
+    yCostumeMap.set('dataFormat', src.dataFormat);
+    yCostumeMap.set('md5ext', src.md5 || `${src.assetId}.${src.dataFormat}`);
+    yCostumeMap.set('rotationCenterX', src.rotationCenterX);
+    yCostumeMap.set('rotationCenterY', src.rotationCenterY);
+    yCostumeMap.set('bitmapResolution', src.bitmapResolution || 1);
     return yCostumeMap;
 }
 
@@ -302,15 +305,16 @@ export function deserializeCostumeFromYjs(yCostumeMap) {
 }
 
 export function serializeSoundForYjs(sound) {
+    const src = sound.broken || sound;
     const ySoundMap = new Y.Map();
     ySoundMap.set('id', sound.id);
     ySoundMap.set('name', sound.name);
-    ySoundMap.set('assetId', sound.assetId);
-    ySoundMap.set('dataFormat', sound.dataFormat);
-    ySoundMap.set('md5ext', sound.md5 || `${sound.assetId}.${sound.dataFormat}`);
-    ySoundMap.set('format', sound.format || '');
-    ySoundMap.set('rate', sound.rate);
-    ySoundMap.set('sampleCount', sound.sampleCount);
+    ySoundMap.set('assetId', src.assetId);
+    ySoundMap.set('dataFormat', src.dataFormat);
+    ySoundMap.set('md5ext', src.md5 || `${src.assetId}.${src.dataFormat}`);
+    ySoundMap.set('format', src.format || '');
+    ySoundMap.set('rate', src.rate);
+    ySoundMap.set('sampleCount', src.sampleCount);
     return ySoundMap;
 }
 
@@ -339,55 +343,42 @@ export function serializeSpriteForYjs(target) {
     const sidecar = {};
     ctPmSidecar.decorate(sidecar, target);
     if (sidecar.ctPm) yMap.set('ctPm', JSON.stringify(sidecar.ctPm));
+    const storage = encodeStorage(target.extensionStorage);
+    if (storage) yMap.set('extensionStorage', storage);
     return yMap;
 }
 
-const KEEPALIVE_MAX_BYTES = 60 * 1024;
+/**
+ * Upload a costume/sound to the room's asset cache.
+ * @param {object} runtime The VM runtime
+ * @param {object} asset The storage asset
+ * @param {object} [opts] opts
+ * @returns {Promise<{ok: boolean, error: ?Error}>} never rejects; see assetUpload.js
+ */
+export function uploadCollaborationAssetResult(runtime, asset, opts = {}) {
+    return uploadRoomAsset(runtime, asset, {
+        apiHostURL: constants.apiHostURL,
+        roomUUID: constants.mutableRefs.roomUUID,
+        urgent: !!opts.urgent
+    });
+}
 
 export async function uploadCollaborationAsset(runtime, asset, opts = {}) {
-    if (!asset || !runtime.storage) {
-        return false;
-    }
+    const result = await uploadCollaborationAssetResult(runtime, asset, opts);
+    return result.ok;
+}
 
-    const md5ext = `${asset.assetId}.${asset.dataFormat}`;
-    const roomUUID = constants.mutableRefs.roomUUID;
+export {isStored};
 
-    try {
-        const uploadRoot = `${constants.apiHostURL}/v1/projects/blocks/assets/`; 
-        
-        let url = `${uploadRoot}${md5ext}?collaboration=true`;
-        if (roomUUID) {
-            url += `&room=${roomUUID}`;
-        }
-
-        const token = (opts.urgent && runtime.storage.projectToken) ?
-            runtime.storage.projectToken :
-            await runtime.storage.getProjectToken();
-        if (!token) throw new Error("Could not retrieve project token from storage.");
-
-        const request = {
-            method: 'POST',
-            body: asset.data,
-            headers: {
-                'Content-Type': asset.assetType.contentType,
-                'Authorization': `Bearer ${token}`
-            }
-        };
-
-        if (opts.urgent && asset.data && asset.data.byteLength <= KEEPALIVE_MAX_BYTES) {
-            request.keepalive = true;
-        }
-
-        const response = await fetch(url, request);
-
-        if (!response.ok) {
-            throw new Error(`Upload failed with status ${response.status}: ${response.statusText}`);
-        }
-        return true;
-    } catch (e) {
-        console.error(`Collaboration asset upload failed: ${e.message}`);
-        return false;
-    }
+/**
+ * Show the save-error alert for costumes/sounds that were not put in the room because they.
+ * @param {Array<{asset: object, error: Error}>} failures Files that didn't upload
+ */
+export function reportUnstoredAssetsToUser(failures) {
+    const vm = constants.mutableRefs.vm;
+    const redux = constants.mutableRefs.addon && constants.mutableRefs.addon.tab &&
+        constants.mutableRefs.addon.tab.redux;
+    reportUnstoredAssets(vm && vm.runtime, failures, redux && (action => redux.dispatch(action)));
 }
 
 function reportMissingBytes(kind, record, why) {
@@ -536,18 +527,31 @@ export async function pushTargetStateToYjs(target) {
     const targetName = target.getName();
     const runtime = target.runtime;
 
+    const failures = [];
+    const unstoredIds = new Set();
+    const tryUpload = async item => {
+        const result = await uploadCollaborationAssetResult(runtime, item.asset);
+        if (item.asset && !isStored(result, item.asset)) {
+            unstoredIds.add(item.id);
+            failures.push({asset: item.asset, error: result.error});
+        }
+    };
     const costumePromises = target.getCostumes().map(async (costume) => {
         if (!costume.asset && costume.assetId && runtime.storage) {
             costume.asset = runtime.storage.get(costume.assetId);
         }
         if (costume.asset) {
-            await uploadCollaborationAsset(runtime, costume.asset);
+            await tryUpload(costume);
         }
     });
-    const soundPromises = target.getSounds().map(sound => 
-        uploadCollaborationAsset(runtime, sound.asset)
-    );
+    const soundPromises = target.getSounds().map(tryUpload);
     await Promise.all([...costumePromises, ...soundPromises]);
+    reportUnstoredAssetsToUser(failures);
+    const costumesToShare = () => {
+        const stored = target.getCostumes().filter(c => !unstoredIds.has(c.id));
+        return stored.length > 0 ? stored : target.getCostumes();
+    };
+    const soundsToShare = () => target.getSounds().filter(s => !unstoredIds.has(s.id));
 
     if (!constants.mutableRefs.ydoc || !constants.mutableRefs.sharedBlocks) return;
     if (!runtime.getTargetById(targetId)) return;
@@ -571,7 +575,7 @@ export async function pushTargetStateToYjs(target) {
         constants.mutableRefs.sharedComments.set(targetId, yTargetCommentMap);
         const yCostumeOrder = new Y.Array();
         const yCostumeMap = new Y.Map();
-        target.getCostumes().forEach(costume => {
+        costumesToShare().forEach(costume => {
             yCostumeMap.set(costume.id, serializeCostumeForYjs(costume));
             yCostumeOrder.push([costume.id]);
         });
@@ -579,7 +583,7 @@ export async function pushTargetStateToYjs(target) {
         constants.mutableRefs.sharedCostumeData.set(targetId, yCostumeMap);
         const ySoundOrder = new Y.Array();
         const ySoundMap = new Y.Map();
-        target.getSounds().forEach(sound => {
+        soundsToShare().forEach(sound => {
             ySoundMap.set(sound.id, serializeSoundForYjs(sound));
             ySoundOrder.push([sound.id]);
         });
@@ -969,9 +973,11 @@ export function performInitialSync(applySpriteList) {
         }
     });
 
-    constants.mutableRefs.sharedMonitors.forEach(yMonitorMap => {
+    constants.mutableRefs.sharedMonitors.forEach((yMonitorMap, monitorId) => {
         try {
-            vm.deserializeMonitor(deserializeMonitorFromYjs(yMonitorMap));
+            const monitor = deserializeMonitorFromYjs(yMonitorMap);
+            if (!monitor.id) monitor.id = monitorId;
+            vm.deserializeMonitor(monitor);
         } catch (e) {
             console.warn('[collaboration] could not reconcile a monitor', e);
         }

@@ -125,3 +125,35 @@ describe('asking the page for a captcha', () => {
         await expect(token).resolves.toBe('real');
     });
 });
+
+describe('a project too big to save', () => {
+    beforeEach(() => {
+        xhr.mockReset();
+    });
+
+    test('a 413 fails with the size that was sent', async () => {
+        xhr.mockImplementationOnce((opts, cb) => cb(null, {
+            statusCode: 413, body: JSON.stringify({message: 'Request body is too large.'})
+        }));
+        const err = await saveProjectToServer(7, '{"é":1}', {}).catch(e => e);
+        expect(err.name).toBe('ProjectTooBigError');
+        expect(err.status).toBe(413);
+        expect(err.sizeBytes).toBe(8);
+        expect(err.limit).toBe(null);
+    });
+
+    test('a 400 about the size keeps the limit the server names', async () => {
+        xhr.mockImplementationOnce((opts, cb) => cb(null, {
+            statusCode: 400, body: JSON.stringify({message: 'Project exceeds the 5MB size limit.'})
+        }));
+        const err = await saveProjectToServer(7, '{}', {}).catch(e => e);
+        expect(err.name).toBe('ProjectTooBigError');
+        expect(err.limit).toBe('5 MB');
+    });
+
+    test('a 413 from a proxy without JSON is still too big', async () => {
+        xhr.mockImplementationOnce((opts, cb) => cb(null, {statusCode: 413, body: '<html>413</html>'}));
+        const err = await saveProjectToServer(7, '{}', {}).catch(e => e);
+        expect(err.name).toBe('ProjectTooBigError');
+    });
+});

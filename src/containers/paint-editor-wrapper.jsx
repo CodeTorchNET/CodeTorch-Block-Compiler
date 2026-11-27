@@ -8,6 +8,7 @@ import ErrorBoundaryHOC from '../lib/error-boundary-hoc.jsx';
 import {publishArt, hasArtSubscribers} from '../lib/collab-art-bus.js';
 import {openFontsModal} from '../reducers/modals';
 import rewindHooks from '../lib/rewind/hooks';
+import BrokenCostumeNotice from '../components/ct-broken-costume/ct-broken-costume.jsx';
 
 import {connect} from 'react-redux';
 import {Theme} from '../lib/themes/index.js';
@@ -32,6 +33,7 @@ class PaintEditorWrapper extends React.Component {
         return this.props.imageId !== nextProps.imageId ||
 
             this.props.imageFormat !== nextProps.imageFormat ||
+            this.props.isBroken !== nextProps.isBroken ||
             this.props.rtl !== nextProps.rtl ||
             this.props.name !== nextProps.name ||
             this.props.theme !== nextProps.theme ||
@@ -96,7 +98,9 @@ class PaintEditorWrapper extends React.Component {
     }
     render () {
         if (!this.props.imageId) return null;
+        if (this.props.isBroken) return <BrokenCostumeNotice />;
         const {
+            isBroken: _isBroken,
             selectedCostumeIndex,
             vm,
             ...componentProps
@@ -126,6 +130,7 @@ PaintEditorWrapper.propTypes = {
     onManageFonts: PropTypes.func.isRequired,
     imageFormat: PropTypes.string.isRequired,
     imageId: PropTypes.string.isRequired,
+    isBroken: PropTypes.bool,
     theme: PropTypes.instanceOf(Theme),
     name: PropTypes.string,
     rotationCenterX: PropTypes.number,
@@ -147,6 +152,7 @@ const mapStateToProps = (state, {selectedCostumeIndex}) => {
         rotationCenterX: costume && costume.rotationCenterX,
         rotationCenterY: costume && costume.rotationCenterY,
         imageFormat: costume && costume.dataFormat,
+        isBroken: !!(costume && costume.broken),
 
         imageId: targetId && costume && typeof costume.skinId === 'number' ?
             `${targetId}${costume.skinId}` : null,

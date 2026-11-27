@@ -116,6 +116,22 @@ export default async function () {
         else return `linear-gradient(${position2Angle(destination, origin)}deg, ${stops.join(", ")})`;
     }
 
+    /**
+     * Whether a gradient is one only this addon can make.
+     * @param {{gradient: object, origin: object, destination: object}} grad extracted gradient
+     * @returns {boolean} true for a custom gradient
+     */
+    function isCustomGradient(grad) {
+        const stops = grad.gradient.stops;
+        if (stops.length !== 2) return true;
+        const offsets = stops.map((s, i) => (s.offset === null || s.offset === undefined ? i : s.offset));
+        if (Math.abs(offsets[0]) > 1e-6 || Math.abs(offsets[1] - 1) > 1e-6) return true;
+        if (grad.gradient.radial || !grad.origin || !grad.destination) return false;
+        const dx = Math.abs(grad.destination.x - grad.origin.x);
+        const dy = Math.abs(grad.destination.y - grad.origin.y);
+        return dx > 1e-3 && dy > 1e-3;
+    }
+
     function extractGradient(color) {
         if (!color || !color.gradient) return {};
         return {
@@ -302,7 +318,9 @@ export default async function () {
         const fillCSSGrad = paperGrad2CSS(fillGrad);
         modalStorage._gradCache = undefined;
         if (fillSwatch) {
-            if (fillCSSGrad) {
+            if (fillCSSGrad && !isCustomGradient(fillGrad)) {
+                fillSwatch.style.background = fillCSSGrad;
+            } else if (fillCSSGrad) {
                 fillSwatch.style.background = fillCSSGrad;
 
                 // update cache
@@ -394,8 +412,8 @@ export default async function () {
             e.preventDefault();
             if (e.target === opacityInput) return;
 
-            // Bring to front
-            draggable.parentElement.appendChild(draggable);
+            modalStorage.topZ = (modalStorage.topZ || 20) + 1;
+            draggable.style.zIndex = modalStorage.topZ;
 
             modalStorage.selectedPointer = draggable;
             const container = draggable.parentElement;

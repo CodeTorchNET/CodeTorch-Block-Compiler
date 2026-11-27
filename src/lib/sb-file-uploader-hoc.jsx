@@ -5,6 +5,7 @@ import {intlShape, injectIntl} from 'react-intl';
 import {connect} from 'react-redux';
 import log from '../lib/log';
 import sharedMessages from './shared-messages';
+import ctConfirm from '../components/ct-confirm/ct-confirm.jsx';
 import {setFileHandle, setProjectError} from '../reducers/tw';
 import {showStandardAlert} from '../reducers/alerts';
 
@@ -40,6 +41,11 @@ const isEmbedded = () => {
  * @param {ArrayBuffer} buffer The file's bytes
  * @returns {boolean} True for a format the editor loads itself.
  */
+const isAppleMobile = () => typeof navigator === 'object' && (
+    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+);
+
 const isScratchProjectData = buffer => {
     const bytes = new Uint8Array(buffer, 0, Math.min(buffer.byteLength, 16));
     const text = String.fromCharCode.apply(null, bytes);
@@ -141,8 +147,10 @@ const SBFileUploaderHOC = function (WrappedComponent) {
             } else {
                 // create <input> element and add it to DOM
                 this.inputElement = document.createElement('input');
-                this.inputElement.accept = isEmbedded() ? '.sb,.sb2,.sb3,.torch,.pmp,.xml' :
-                    '.sb,.sb2,.sb3,.torch,.pmp';
+                if (!isAppleMobile()) {
+                    this.inputElement.accept = isEmbedded() ? '.sb,.sb2,.sb3,.torch,.pmp,.xml' :
+                        '.sb,.sb2,.sb3,.torch,.pmp';
+                }
                 this.inputElement.style = 'display: none;';
                 this.inputElement.type = 'file';
                 this.inputElement.onchange = this.handleChange; // connects to step 3
@@ -156,43 +164,41 @@ const SBFileUploaderHOC = function (WrappedComponent) {
         handleChange (e) {
             const {
                 intl,
-                isShowingWithoutId,
-                loadingState,
-                projectChanged,
-                userOwnsProject
+                cloudSaveable,
+                projectChanged
             } = this.props;
             const thisFileInput = e.target;
             if (thisFileInput.files) { // Don't attempt to load if no file was selected
                 this.fileToUpload = thisFileInput.files[0];
-
-                // If user owns the project, or user has changed the project,
-                // we must confirm with the user that they really intend to
-                // replace it. (If they don't own the project and haven't
-                // changed it, no need to confirm.)
-                let uploadAllowed = true;
-                if (userOwnsProject || (projectChanged && isShowingWithoutId)) {
-                    uploadAllowed = confirm( // eslint-disable-line no-alert
-                        intl.formatMessage(sharedMessages.replaceProjectWarning)
-                    );
-                }
-                if (uploadAllowed) {
-                    // Don't update file handle until after confirming replace.
-                    const handle = thisFileInput.handle;
-                    if (handle) {
-                        if (this.fileToUpload.name.endsWith('.sb3') || this.fileToUpload.name.endsWith('.torch')) {
-                            this.props.onSetFileHandle(handle);
-                        } else {
-                            this.props.onSetFileHandle(null);
-                        }
-                    }
-
-                    // cues step 4
-                    this.props.requestProjectUpload(loadingState);
-                } else {
-                    // skips ahead to step 7
-                    this.removeFileObjects();
-                }
+                const handle = thisFileInput.handle;
                 this.props.closeFileMenu();
+
+                const mustConfirm = cloudSaveable || projectChanged;
+                const uploadAllowed = mustConfirm ? ctConfirm({
+                    intl,
+                    title: intl.formatMessage(sharedMessages.loadFromComputerTitle),
+                    message: intl.formatMessage(sharedMessages.replaceProjectWarning),
+                    danger: true,
+                    isRtl: this.props.isRtl
+                }) : Promise.resolve(true);
+                uploadAllowed.then(allowed => {
+                    if (allowed) {
+                        // Don't update file handle until after confirming replace.
+                        if (handle) {
+                            if (this.fileToUpload.name.endsWith('.sb3') || this.fileToUpload.name.endsWith('.torch')) {
+                                this.props.onSetFileHandle(handle);
+                            } else {
+                                this.props.onSetFileHandle(null);
+                            }
+                        }
+
+                        // cues step 4
+                        this.props.requestProjectUpload(this.props.loadingState);
+                    } else {
+                        // skips ahead to step 7
+                        this.removeFileObjects();
+                    }
+                });
             }
         }
         // step 4 is below, in mapDispatchToProps
@@ -214,9 +220,7 @@ const SBFileUploaderHOC = function (WrappedComponent) {
         // used in step 6 below
         getProjectTitleFromFilename (fileInputFilename) {
             if (!fileInputFilename) return '';
-            // only parse title with valid scratch project extensions
-            // (.sb, .sb2, and .sb3)
-            const matches = fileInputFilename.match(/^(.*)\.(?:sb[23]?|pmp)$/);
+            const matches = fileInputFilename.match(/^(.*)\.(?:sb[23]?|pmp|torch)$/i);
             if (!matches) return '';
             return matches[1].substring(0, 100); // truncate project title to max 100 chars
         }
@@ -239,8 +243,8 @@ const SBFileUploaderHOC = function (WrappedComponent) {
                 this.props.vm.quit();
                 this.props.vm.loadProject(this.fileReader.result)
                     .then(() => {
-                        if (filename) {
-                            const uploadedProjectTitle = this.getProjectTitleFromFilename(filename);
+                        const uploadedProjectTitle = this.getProjectTitleFromFilename(filename);
+                        if (uploadedProjectTitle) {
                             this.props.onSetProjectTitle(uploadedProjectTitle);
                         }
                         this.props.vm.renderer.draw();
@@ -284,7 +288,7 @@ const SBFileUploaderHOC = function (WrappedComponent) {
                 onSetProjectTitle,
                 projectChanged,
                 requestProjectUpload: requestProjectUploadProp,
-                userOwnsProject,
+                cloudSaveable,
                 isCollabActive,
                 /* eslint-enable no-unused-vars */
                 ...componentProps
@@ -305,6 +309,7 @@ const SBFileUploaderHOC = function (WrappedComponent) {
         cancelFileUpload: PropTypes.func,
         closeFileMenu: PropTypes.func,
         intl: intlShape.isRequired,
+        isRtl: PropTypes.bool,
         isLoadingUpload: PropTypes.bool,
         isShowingProject: PropTypes.bool,
         isShowingWithoutId: PropTypes.bool,
@@ -316,7 +321,7 @@ const SBFileUploaderHOC = function (WrappedComponent) {
         projectChanged: PropTypes.bool,
         requestProjectUpload: PropTypes.func,
         showOpenFilePicker: PropTypes.func,
-        userOwnsProject: PropTypes.bool,
+        cloudSaveable: PropTypes.bool,
         vm: PropTypes.shape({
             loadProject: PropTypes.func,
             quit: PropTypes.func,
@@ -333,17 +338,16 @@ const SBFileUploaderHOC = function (WrappedComponent) {
             window.showOpenFilePicker.bind(window) :
             null
     };
-    const mapStateToProps = (state, ownProps) => {
+    const mapStateToProps = state => {
         const loadingState = state.scratchGui.projectState.loadingState;
-        const user = state.session && state.session.session && state.session.session.user;
         return {
             isLoadingUpload: getIsLoadingUpload(loadingState),
             isShowingProject: getIsShowingProject(loadingState),
+            isRtl: state.locales.isRtl,
             isShowingWithoutId: getIsShowingWithoutId(loadingState),
             loadingState: loadingState,
             projectChanged: state.scratchGui.projectChanged,
-            userOwnsProject: ownProps.authorUsername && user &&
-                (ownProps.authorUsername === user.username),
+            cloudSaveable: state.scratchGui.tw.cloudSaveable,
             vm: state.scratchGui.vm,
             isCollabActive: state.scratchGui.collaboration.isCollabActive
         };

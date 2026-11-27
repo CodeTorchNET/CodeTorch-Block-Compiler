@@ -24,6 +24,7 @@ import {diffBlocks, stateSnapshot} from './changes';
 import {formatClock, formatClockSeconds, formatDate, formatMoment} from './time-format';
 import styles from './rewind-viewer.css';
 import {TRUSTED_IFRAME_HOST} from '../../lib/brand';
+import TimelapsePlayer from './timelapse/timelapse-player.jsx';
 
 export const SPEEDS = [1, 2, 4, 8, 16];
 export const MIN_DWELL_MS = 1500;
@@ -35,6 +36,16 @@ const MAX_CHANGE_SPAN_MS = 60 * 1000;
 const WORKSPACE_THROTTLE_MS = 250;
 
 const fullView = tl => ({start: 0, end: Math.max(tl.axis.uEnd, 1000)});
+
+/**
+ * @param {{start: number, end: number}} view the visible part of the timeline
+ * @param {object} tl the timeline
+ * @returns {boolean} whether part of the history is outside the view
+ */
+const isZoomedIn = (view, tl) => {
+    const full = fullView(tl);
+    return view.start > full.start + 1 || view.end < full.end - 1;
+};
 
 const now = () => (typeof performance === 'undefined' ? Date.now() : performance.now());
 
@@ -73,7 +84,8 @@ class RewindViewerInner extends React.Component {
             'setStageCanvas', 'setWorkspace', 'handleScrub', 'handleViewChange', 'handleTogglePlay', 'tick',
             'handleSpeed', 'handlePauses', 'handleFollow', 'handleSelectTarget', 'handleTab', 'handleExit',
             'handleRestoreClick', 'handleRestoreConfirm', 'handleRestoreCancel', 'handleRetry', 'laneLabel',
-            'tooltipFor', 'handleKeyDown', 'handleTimelineChange', 'handleStageResize'
+            'tooltipFor', 'handleKeyDown', 'handleTimelineChange', 'handleStageResize', 'handleOpenTimelapse',
+            'handleCloseTimelapse'
         ]);
         this.state = {
             status: 'loading',
@@ -93,7 +105,8 @@ class RewindViewerInner extends React.Component {
             pulses: {},
             restore: null,
             tlVersion: 0,
-            caption: null
+            caption: null,
+            timelapse: false
         };
         this.timeline = null;
         this.display = null;
@@ -518,6 +531,7 @@ class RewindViewerInner extends React.Component {
         });
     }
     handleKeyDown (e) {
+        if (this.state.timelapse) return;
         if (this.state.restore) {
             if (e.key === 'Escape' && this.state.restore.phase !== 'working') this.handleRestoreCancel();
             return;
@@ -656,6 +670,33 @@ class RewindViewerInner extends React.Component {
         default: return `${at} · ${intl.formatMessage(messages.markerUnknown)}`;
         }
     }
+    handleOpenTimelapse () {
+        if (this.state.playing) this.stop();
+        this.setState({timelapse: true});
+    }
+    handleCloseTimelapse () {
+        this.setState({timelapse: false});
+    }
+    renderTimelapse () {
+        if (!this.state.timelapse || !this.timeline) return null;
+        const theme = this.props.theme;
+        return (
+            <TimelapsePlayer
+                author={this.props.authorUsername}
+                basePath={this.props.basePath}
+                displayVm={this.display ? this.display.vm : null}
+                laneLabel={this.laneLabel}
+                locale={this.props.locale}
+                media={`${this.props.basePath || ''}static/${theme && theme.getBlocksMediaFolder ?
+                    theme.getBlocksMediaFolder() : 'blocks-media/default'}/`}
+                storage={this.props.storage || storage}
+                theme={theme}
+                timeline={this.timeline}
+                title={this.props.projectTitle}
+                onClose={this.handleCloseTimelapse}
+            />
+        );
+    }
     /**
      * Who the restore is by.
      * @returns {string} username
@@ -692,6 +733,15 @@ class RewindViewerInner extends React.Component {
                     </div>
                 ) : null}
                 <div className={styles.spacer} />
+                {ready ? (
+                    <button
+                        className={classNames(styles.button, styles.buttonPrimary)}
+                        data-testid="rewind-timelapse"
+                        onClick={this.handleOpenTimelapse}
+                    >
+                        {intl.formatMessage(messages.timelapseOpen)}
+                    </button>
+                ) : null}
                 {ready ? (
                     <label>
                         {intl.formatMessage(messages.follow)}
@@ -1034,12 +1084,15 @@ class RewindViewerInner extends React.Component {
                             {`⚑ ${intl.formatMessage(messages.until)} ${formatMoment(this.props.until, locale)}`}
                         </span>
                     ) : null}
-                    <button
-                        className={styles.button}
-                        onClick={() => this.handleViewChange(fullView(tl))} // eslint-disable-line react/jsx-no-bind
-                    >
-                        {intl.formatMessage(messages.zoomFit)}
-                    </button>
+                    {}
+                    {isZoomedIn(this.state.view, tl) ? (
+                        <button
+                            className={styles.button}
+                            onClick={() => this.handleViewChange(fullView(tl))} // eslint-disable-line react/jsx-no-bind
+                        >
+                            {intl.formatMessage(messages.zoomFit)}
+                        </button>
+                    ) : null}
                 </div>
                 <TimelineBar
                     ariaLabel={intl.formatMessage(messages.title)}
@@ -1156,6 +1209,7 @@ class RewindViewerInner extends React.Component {
                 {this.renderBody()}
                 {this.renderTimeline()}
                 {this.renderDialog()}
+                {this.renderTimelapse()}
             </div>
         );
     }
@@ -1176,6 +1230,7 @@ RewindViewerInner.propTypes = {
     rewindOnly: PropTypes.bool,
     onSaveProject: PropTypes.func.isRequired,
     projectId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    projectTitle: PropTypes.string,
     storage: PropTypes.object, // eslint-disable-line react/forbid-prop-types
     theme: PropTypes.object, // eslint-disable-line react/forbid-prop-types
     until: PropTypes.number,
@@ -1213,6 +1268,7 @@ const mapStateToProps = state => ({
     meta: state.scratchGui.rewind.meta,
     authorUsername: state.scratchGui.tw.author.username,
     projectId: state.scratchGui.projectState.projectId,
+    projectTitle: state.scratchGui.projectTitle,
     vm: state.scratchGui.vm,
     theme: state.scratchGui.theme.theme,
     isRtl: state.locales.isRtl,

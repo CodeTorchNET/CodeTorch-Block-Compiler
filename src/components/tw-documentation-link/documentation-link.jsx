@@ -1,9 +1,11 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 
-const DocumentationLink = ({slug, children}) => (
+const HELP_ARTICLE_URL = 'https://help.codetorch.net/articles/editor-settings';
+
+const DocumentationLink = ({children}) => (
     <a
-        href={`https://docs.turbowarp.org/${slug}`}
+        href={HELP_ARTICLE_URL}
         target="_blank"
         rel="noopener noreferrer"
     >

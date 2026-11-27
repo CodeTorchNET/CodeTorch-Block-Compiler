@@ -18,6 +18,7 @@ import addons from './generated/addon-manifests';
 import upstreamMeta from './generated/upstream-meta.json';
 import EventTargetShim from './event-target';
 import {isMinimalMode} from '../lib/ct-url-flags';
+import {markEditorSettingsChanged} from '../lib/ct-editor-settings-sync';
 
 const SETTINGS_KEY = 'tw:addons';
 const VERSION = 5;
@@ -185,6 +186,7 @@ class SettingsStore extends EventTargetShim {
         } catch (e) {
             // ignore
         }
+        markEditorSettingsChanged();
     }
 
     /**

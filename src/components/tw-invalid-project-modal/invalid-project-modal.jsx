@@ -85,50 +85,12 @@ const InvalidProjectModal = props => (
                 <p>
                     <FormattedMessage
                         // eslint-disable-next-line max-len
-                        defaultMessage="This error often means that a small part of the project has been corrupted, but that it is otherwise valid. This can be easy to fix, so please {reportIt}."
-                        // eslint-disable-next-line max-len
-                        description="Part of modal that appears when a project could not be loaded. {reportIt} becomes a link 'report it'."
-                        id="tw.invalidProject.validationError"
-                        values={{
-                            reportIt: (
-                                <a
-                                    href="https://github.com/TurboWarp/sb3fix/issues"
-                                    target="_blank"
-                                    rel="noreferrer"
-                                >
-                                    <FormattedMessage
-                                        defaultMessage="report it"
-                                        // eslint-disable-next-line max-len
-                                        description="Part of modal that appears when a project could not be loaded. Used in context 'Please report this as this is ...'"
-                                        id="tw.invalidProject.reportIt"
-                                    />
-                                </a>
-                            )
-                        }}
+                        defaultMessage="This error often means that a small part of the project has been corrupted, but that it is otherwise valid."
+                        description="Part of modal that appears when a project could not be loaded."
+                        id="ct.invalidProject.validationError"
                     />
                 </p>
             ) : null}
-
-            <p>
-                <FormattedMessage
-                    // eslint-disable-next-line max-len
-                    defaultMessage="You may be able to recover an older version of the project from automatic restore points or other backups."
-                    description="Part of modal that appears when a project could not be loaded."
-                    id="tw.invalidProject.options"
-                />
-            </p>
-
-            <button
-                className={styles.button}
-                onClick={props.onClickRestorePoints}
-            >
-                <FormattedMessage
-                    defaultMessage="View Restore Points"
-                    // eslint-disable-next-line max-len
-                    description="Part of modal that appears when a project could not be loaded. This is a button that opens the restore point menu."
-                    id="tw.invalidProject.restorePoints"
-                />
-            </button>
         </div>
     </Modal>
 );
@@ -136,7 +98,6 @@ const InvalidProjectModal = props => (
 InvalidProjectModal.propTypes = {
     intl: intlShape,
     onClose: PropTypes.func,
-    onClickRestorePoints: PropTypes.func,
     error: PropTypes.any
 };
 

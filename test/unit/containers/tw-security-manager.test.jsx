@@ -153,6 +153,19 @@ describe('tw-security-manager', () => {
             await expect(securityManager.canGeolocate()).resolves.toBe(false);
             expect(showModal).toHaveBeenCalledTimes(5);
         });
+
+        test('an extension with no URL that the editor does not know opens as a placeholder', () => {
+            const extensionManager = {securityManager: {}, loadExtensionURL: jest.fn(),
+                isBuiltinExtension: id => id === 'pen'};
+            const securityManager = createSecurityManager(extensionManager);
+            securityManager.componentDidMount();
+            const create = extensionManager.securityManager.createPlaceholderExtension;
+            const blocks = [{id: 'a', opcode: 'lost3d_render', parent: null, next: null, inputs: {}, fields: {}}];
+            expect(create('lost3d', null, blocks, () => null).getInfo().id).toBe('lost3d');
+            expect(getExtensionNotices()).toEqual([{key: 'lost3d', url: null, id: 'lost3d', placeholder: true}]);
+            expect(create('pen', null, blocks, () => null)).toBeNull();
+            expect(create('thing', 'https://example.com/thing.js', blocks, () => null)).toBeNull();
+        });
     });
 
     describe('in the reduced editor', () => {
@@ -174,7 +187,8 @@ describe('tw-security-manager', () => {
         });
 
         test('a refused extension gets a placeholder; an allowed one never does', () => {
-            const extensionManager = {securityManager: {}, loadExtensionURL: jest.fn()};
+            const extensionManager = {securityManager: {}, loadExtensionURL: jest.fn(),
+                isBuiltinExtension: id => ['pen', 'translate'].includes(id)};
             const securityManager = createSecurityManager(extensionManager);
             securityManager.componentDidMount();
             const create = extensionManager.securityManager.createPlaceholderExtension;

@@ -99,9 +99,43 @@ const placeSnapBlocks = (categoriesXML, options = {}) => {
     return out;
 };
 
+/**
+ * Whether any block of the project comes from an extension.
+ * @param {object} runtime The VM runtime
+ * @param {string} extensionId The extension
+ * @returns {boolean} true if a block's opcode starts with `<extensionId>_`
+ */
+const projectUsesExtension = (runtime, extensionId) => {
+    const prefix = `${extensionId}_`;
+    for (const target of runtime.targets) {
+        if (!target.isOriginal) continue;
+        const blocks = target.blocks._blocks;
+        for (const id in blocks) {
+            const opcode = blocks[id].opcode;
+            if (typeof opcode === 'string' && opcode.startsWith(prefix)) return true;
+        }
+    }
+    return false;
+};
+
+/**
+ * Turning Snap! related behavior on loads the Functions and Arrays extensions so their blocks can be placed in Operators, Control and Variables.
+ * @param {Array<{id: string, xml: string}>} categoriesXML The extension categories
+ * @param {Set<string>} loadedForSnap Extensions loaded by turning Snap on (not by the project or the library)
+ * @param {object} runtime The VM runtime
+ * @returns {Array<{id: string, xml: string}>} The categories to show
+ */
+const hideCategoriesLoadedForSnap = (categoriesXML, loadedForSnap, runtime) => {
+    if (!loadedForSnap || loadedForSnap.size === 0) return categoriesXML;
+    return categoriesXML.filter(category => !loadedForSnap.has(category.id) ||
+        projectUsesExtension(runtime, category.id));
+};
+
 export {
     EVERYTHING_ONLY,
+    hideCategoriesLoadedForSnap,
     HIDDEN,
     placeSnapBlocks,
+    projectUsesExtension,
     topLevelItems
 };

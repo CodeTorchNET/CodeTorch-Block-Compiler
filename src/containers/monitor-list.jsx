@@ -19,7 +19,8 @@ class MonitorList extends React.Component {
         ]);
         OpcodeLabels.setTranslatorFunction(props.intl.formatMessage);
         this.state = {
-            key: 0
+            key: 0,
+            keepOnStage: false
         };
     }
     componentWillReceiveProps (nextProps) {
@@ -29,7 +30,8 @@ class MonitorList extends React.Component {
         if (this.props.customStageSize !== nextProps.customStageSize) {
             this.props.resetMonitorLayout();
             this.setState({
-                key: this.state.key + 1
+                key: this.state.key + 1,
+                keepOnStage: true
             });
         }
     }
@@ -41,6 +43,7 @@ class MonitorList extends React.Component {
             <MonitorListComponent
                 onMonitorChange={this.handleMonitorChange}
                 key={this.state.key}
+                keepOnStage={this.state.keepOnStage}
                 {...this.props}
             />
         );

@@ -5,6 +5,7 @@ import bindAll from 'lodash.bindall';
 import {connect} from 'react-redux';
 const {API_HOST, ASSET_HOST} = require('./brand');
 
+import shouldMarkShownProjectUnchanged from './ct-project-shown';
 import {setProjectUnchanged} from '../reducers/project-changed';
 import {fetchProjectMetaWithCache} from './tw-project-meta-fetcher-hoc.jsx';
 import {
@@ -74,7 +75,7 @@ const ProjectFetcherHOC = function (WrappedComponent) {
             if (this.props.isFetchingWithId && !prevProps.isFetchingWithId) {
                 this.fetchProject(this.props.reduxProjectId, this.props.loadingState, this.props.isScratchProject);
             }
-            if (this.props.isShowingProject && !prevProps.isShowingProject) {
+            if (shouldMarkShownProjectUnchanged(prevProps.loadingState, this.props.loadingState)) {
                 this.props.onProjectUnchanged();
             }
             if (this.props.isShowingProject && (prevProps.isLoadingProject || prevProps.isCreatingNew)) {

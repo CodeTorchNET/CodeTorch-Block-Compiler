@@ -49,7 +49,7 @@ class LibraryItem extends React.PureComponent {
             return;
         }
 
-        if (!this.props.disabled) {
+        if (!this.props.disabled && this.props.extensionId !== 'gallery') {
             if (this.props.href) {
                 window.open(this.props.href);
             } else {

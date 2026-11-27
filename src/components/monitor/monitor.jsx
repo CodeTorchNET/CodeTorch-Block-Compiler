@@ -53,6 +53,7 @@ const MonitorComponent = props => (
             defaultClassNameDragging={styles.dragging}
             disabled={!props.draggable}
             position={props.isDragging ? null : {x: 0, y: 0}}
+            scale={props.stageScale || 1}
             onStart={props.onDragStart}
             onStop={props.onDragEnd}
 
@@ -152,6 +153,7 @@ MonitorComponent.propTypes = {
     opcode: PropTypes.string.isRequired,
     onDragEnd: PropTypes.func.isRequired,
     onDragStart: PropTypes.func,
+    stageScale: PropTypes.number,
     isDragging: PropTypes.bool,
     onExport: PropTypes.func,
     onImport: PropTypes.func,

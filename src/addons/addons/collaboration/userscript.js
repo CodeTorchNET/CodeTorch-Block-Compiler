@@ -15,11 +15,13 @@ import * as scheduler from './helpers/refreshScheduler.js';
 import * as recorder from './helpers/recorder.js';
 import * as session from './helpers/session.js';
 import * as fontSync from './helpers/fontSync.js';
+import * as extensionStorageSync from './helpers/extensionStorageSync.js';
 import * as collabSnapshot from '../../../lib/collab-snapshot.js';
 import rewindHooks from '../../../lib/rewind/hooks.js';
 import {isCursorChatEnabled} from '../../../lib/ct-url-flags.js';
 import {isExtensionAllowed, reportRefusedExtension} from '../../../lib/ct-extension-restrictions.js';
 import {onArtChanged} from '../../../lib/collab-art-bus.js';
+import {setInRoom} from '../../../lib/collab-room-link.js';
 import {setShapeReporting, setLiveResync, setDragReporter, setStampReporter} from 'scratch-paint/src/helper/collab-live.js';
 import {syncRemoteFloats} from 'scratch-paint/src/helper/bit-replay.js';
 import {syncRemoteGhosts} from 'scratch-paint/src/helper/vector-ghost.js';
@@ -252,6 +254,9 @@ function attachYjsProvider() {
                     if (!t.isOriginal) newOrder.push(t);
                 });
 
+                const stageIndex = newOrder.findIndex(t => t.isStage);
+                if (stageIndex > 0) newOrder.unshift(...newOrder.splice(stageIndex, 1));
+
                 if (newOrder.length > 0) {
                     runtime.targets = newOrder;
                     runtime.executableTargets = [...newOrder].reverse(); 
@@ -287,7 +292,12 @@ function attachYjsProvider() {
                 const extObj = (typeof ext.toJSON === 'function') ? ext.toJSON() : ext;
                 const extURL = extObj.URL || extObj;
                 const extName = extObj.name || extObj;
-                if (typeof extURL === 'string' && !constants.mutableRefs.vm.extensionManager.isExtensionLoaded(extName)) {
+                const extensionManager = constants.mutableRefs.vm.extensionManager;
+                const replacesPlaceholder = extURL !== extName &&
+                    extensionManager.isPlaceholderExtension(extName) &&
+                    extensionManager.getExtensionURLs()[extName] !== extURL;
+                if (typeof extURL === 'string' &&
+                    (!extensionManager.isExtensionLoaded(extName) || replacesPlaceholder)) {
                     if (!isExtensionAllowed(extURL)) {
                         reportRefusedExtension(extURL);
                         return;
@@ -947,8 +957,10 @@ function attachYjsProvider() {
             timeout.resetInactivityTimers();
             constants.mutableRefs.isInitialRoomSync = false;
             rewindHooks.roomJoined({id: constants.mutableRefs.roomUUID, generation: joinedGeneration});
+            setInRoom(true);
             helper.reconcileExtensionsToYjs();
             fontSync.start();
+            extensionStorageSync.start();
 
             scheduler.queueFullRefresh();
             setTimeout(() => {
@@ -1023,6 +1035,7 @@ function attachYjsProvider() {
                 return;
             }
 
+            setInRoom(true);
             collabUI.hideSyncingPopup();
             timeout.resetInactivityTimers();
         });
@@ -1037,6 +1050,7 @@ function attachYjsProvider() {
 
         function handleConnectionClose(event) {
             recorder.record('provider.connection-close', {code: event && event.code});
+            setInRoom(false);
             timeout.clearInactivityTimers();
 
             if (event && event.code !== constants.CLOSE_STALE_GENERATION) {
@@ -1054,8 +1068,10 @@ function attachYjsProvider() {
         constants.mutableRefs.provider.on('status', event => {
             recorder.record('provider.status', {status: event.status});
             if (event.status === 'disconnected') {
+                setInRoom(false);
                 timeout.clearInactivityTimers();
             } else if (event.status === 'connecting') {
+                setInRoom(false);
                 collabUI.showSyncingPopup();
                 timeout.clearInactivityTimers();
             } else if (event.status === 'connected') {
@@ -1454,7 +1470,9 @@ function attachYjsProvider() {
 
         const cleanup = () => {
             fontSync.stop();
+            extensionStorageSync.stop();
             rewindHooks.roomLeft();
+            setInRoom(false);
 
             costumeArtSync.flushPendingMints();
             costumeArtSync.reset();

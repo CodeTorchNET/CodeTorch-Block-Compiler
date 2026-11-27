@@ -3,6 +3,25 @@
 
 .modal-content {
     width: 600px;
+    max-width: calc(100vw - 1rem);
+}
+
+/* A phone: the dialog fits the screen and scrolls, so Record and Save are always reachable. */
+@media (max-width: 640px), (max-height: 640px) {
+    .modal-content {
+        margin: 0.5rem auto;
+        max-height: calc(100vh - 1rem);
+        max-height: calc(100dvh - 1rem);
+        overflow-y: auto;
+    }
+
+    .body {
+        padding: 1rem;
+    }
+
+    .meter-container, .waveform-container {
+        height: 120px;
+    }
 }
 
 .body {

@@ -61,6 +61,9 @@ const reducer = function (state, action) {
                 newAlert.alertType = alertData.alertType || AlertTypes.STANDARD;
                 newAlert.closeButton = alertData.closeButton;
                 newAlert.content = alertData.content;
+                if (alertData.renderContent && action.data) {
+                    newAlert.content = alertData.renderContent(action.data);
+                }
                 newAlert.iconURL = alertData.iconURL;
                 newAlert.iconSpinner = alertData.iconSpinner;
                 newAlert.level = alertData.level;
@@ -164,15 +167,17 @@ const closeAlertWithId = function (alertId) {
 
 /**
  * Action creator to show an alert with the given alertId.
- *
  * @param {string} alertId - id string of the alert to show
+ * @param {object} [data] - details for alerts that build their content with renderContent
  * @return {object} - an object to be passed to the reducer.
  */
-const showStandardAlert = function (alertId) {
-    return {
+const showStandardAlert = function (alertId, data) {
+    const action = {
         type: SHOW_ALERT,
         alertId
     };
+    if (data) action.data = data;
+    return action;
 };
 
 /**
@@ -191,16 +196,15 @@ const showExtensionAlert = function (data) {
 };
 
 /**
- * Function to dispatch showing an alert, with optional
- * timeout to make it close/go away.
- *
+ * Function to dispatch showing an alert, with optional timeout to make it close/go away.
  * @param {object} dispatch - dispatch function
  * @param {string} alertId - the ID of the alert
+ * @param {object} [data] - details for alerts that build their content with renderContent
  */
-const showAlertWithTimeout = function (dispatch, alertId) {
+const showAlertWithTimeout = function (dispatch, alertId, data) {
     const alertData = alertsData.find(thisAlertData => thisAlertData.alertId === alertId);
     if (alertData) {
-        dispatch(showStandardAlert(alertId));
+        dispatch(showStandardAlert(alertId, data));
         if (alertData.maxDisplaySecs) {
             setTimeout(() => {
                 dispatch(closeAlertsWithId(alertId));

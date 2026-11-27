@@ -7,6 +7,9 @@ import {LoadingState} from '../../../src/reducers/project-state';
 import VM from 'scratch-vm';
 
 import SBFileUploaderHOC from '../../../src/lib/sb-file-uploader-hoc.jsx';
+import ctConfirm from '../../../src/components/ct-confirm/ct-confirm.jsx';
+
+jest.mock('../../../src/components/ct-confirm/ct-confirm.jsx', () => jest.fn(() => Promise.resolve(false)));
 
 describe('SBFileUploaderHOC', () => {
     const mockStore = configureStore();
@@ -23,7 +26,7 @@ describe('SBFileUploaderHOC', () => {
         shallowWithIntl(component, {context: {store}})
     );
 
-    const unwrappedInstance = () => {
+    const unwrappedInstance = (props = {}) => {
         const WrappedComponent = getContainer();
         // default starting state: looking at a project you created, not logged in
         const wrapper = shallowMountWithContext(
@@ -38,6 +41,7 @@ describe('SBFileUploaderHOC', () => {
                 onLoadingFinished={jest.fn()}
                 onLoadingStarted={jest.fn()}
                 onUpdateProjectTitle={jest.fn()}
+                {...props}
             />
         );
         return wrapper
@@ -53,7 +57,9 @@ describe('SBFileUploaderHOC', () => {
                 projectState: {
                     loadingState: LoadingState.SHOWING_WITHOUT_ID
                 },
-                vm: {}
+                vm: {},
+                tw: {cloudSaveable: false},
+                collaboration: {isCollabActive: false}
             },
             locales: {
                 locale: 'en'
@@ -76,9 +82,35 @@ describe('SBFileUploaderHOC', () => {
         expect(projectName).toBe('my project is great');
     });
 
+    test('correctly sets title with a .torch filename, whatever its case', () => {
+        expect(unwrappedInstance().getProjectTitleFromFilename('My Game.torch')).toBe('My Game');
+        expect(unwrappedInstance().getProjectTitleFromFilename('My Game.TORCH')).toBe('My Game');
+        expect(unwrappedInstance().getProjectTitleFromFilename('My Game.SB3')).toBe('My Game');
+    });
+
     test('sets blank title with filename with no extension', () => {
         const projectName = unwrappedInstance().getProjectTitleFromFilename('my project is great');
         expect(projectName).toBe('');
+    });
+
+    test('asks before replacing a project saved to CodeTorch, even unchanged', async () => {
+        ctConfirm.mockClear();
+        const requestProjectUpload = jest.fn();
+        const instance = unwrappedInstance({cloudSaveable: true, projectChanged: false, requestProjectUpload});
+        instance.handleChange({target: {files: [{name: 'game.sb3'}]}});
+        await Promise.resolve();
+        expect(ctConfirm).toHaveBeenCalledTimes(1);
+        expect(requestProjectUpload).not.toHaveBeenCalled();
+    });
+
+    test('loads without asking into an unchanged project that is not saved to CodeTorch', async () => {
+        ctConfirm.mockClear();
+        const requestProjectUpload = jest.fn();
+        const instance = unwrappedInstance({cloudSaveable: false, projectChanged: false, requestProjectUpload});
+        instance.handleChange({target: {files: [{name: 'game.sb3'}]}});
+        await Promise.resolve();
+        expect(ctConfirm).not.toHaveBeenCalled();
+        expect(requestProjectUpload).toHaveBeenCalled();
     });
 
     /* tw: test is broken by flag required to fix issues with multiple instances

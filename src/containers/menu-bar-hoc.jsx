@@ -14,12 +14,16 @@ const MenuBarHOC = function (WrappedComponent) {
                 'shouldSaveBeforeTransition'
             ]);
         }
-        confirmReadyToReplaceProject (message) {
-            let readyToReplaceProject = true;
-            if (this.props.projectChanged && !this.props.canCreateNew) {
-                readyToReplaceProject = this.props.confirmWithMessage(message);
-            }
-            return readyToReplaceProject;
+        /**
+         * Ask before replacing an unsaved project, when that would lose work.
+         * @param {string} message The question to ask.
+         * @param {function(string): (boolean|Promise<boolean>)} ask Shows the question; used unless a confirmWithMessage prop was given.
+         * @returns {Promise<boolean>} Whether to go ahead.
+         */
+        confirmReadyToReplaceProject (message, ask) {
+            if (!this.props.projectChanged || this.props.canCreateNew) return Promise.resolve(true);
+            const confirmWith = this.props.confirmWithMessage || ask;
+            return Promise.resolve(confirmWith(message));
         }
         shouldSaveBeforeTransition () {
             return (this.props.canSave && this.props.projectChanged);
@@ -54,10 +58,6 @@ const MenuBarHOC = function (WrappedComponent) {
         confirmWithMessage: PropTypes.func,
         projectChanged: PropTypes.bool,
         showSaveFilePicker: PropTypes.func
-    };
-    MenuBarContainer.defaultProps = {
-        // default to using standard js confirm
-        confirmWithMessage: message => (confirm(message)) // eslint-disable-line no-alert
     };
     const mapStateToProps = state => ({
         projectChanged: state.scratchGui.projectChanged

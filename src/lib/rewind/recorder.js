@@ -967,7 +967,16 @@ export class RewindRecorder {
 
     repair () {
         const live = serializeState(this.vm);
-        const ops = diffStates(this.shadow, live, {source: 'system', t: this.nextT(), g: `repair:${this.lastT}`});
+        let ops;
+        try {
+            ops = diffStates(this.shadow, live, {source: 'system', t: this.nextT(), g: `repair:${this.lastT}`});
+        } catch (e) {
+            if (!(e instanceof RewindOpError)) throw e;
+            this.stats.dropped++;
+            this.needsBase = this.needsBase || `unrecordable:repair:${e.message}`;
+            this.log.warn(`[rewind] could not record a repair: ${e.message}; the next flush carries a base`);
+            return 0;
+        }
         if (!ops.length) return 0;
         this.stats.repairs += ops.length;
         this.log.warn(`[rewind] the live project had ${ops.length} change(s) no recorded edit explains; ` +

@@ -25,6 +25,7 @@ import {handleFileUpload, soundUpload} from '../lib/file-uploader.js';
 import errorBoundaryHOC from '../lib/error-boundary-hoc.jsx';
 import DragConstants from '../lib/drag-constants';
 import downloadBlob from '../lib/download-blob';
+import {soundFile} from '../lib/backpack/sound-payload';
 import SharedAudioContext from '../lib/audio/shared-audio-context.js';
 
 import {connect} from 'react-redux';
@@ -45,9 +46,17 @@ import {
 } from '../reducers/editor-tab';
 
 import {setRestore} from '../reducers/restore-deletion';
-import {showStandardAlert, closeAlertWithId} from '../reducers/alerts';
+import {showStandardAlert, closeAlertWithId, showAlertWithTimeout} from '../reducers/alerts';
 import {setSelectedAsset} from '../reducers/collaboration';
 import rewindHooks from '../lib/rewind/hooks';
+
+const soundTabMessages = defineMessages({
+    exportNotLoaded: {
+        defaultMessage: 'This sound couldn\'t load, so there is no file to export. Reload the page to try again.',
+        description: 'Alert when someone exports a sound whose file could not be loaded',
+        id: 'ct.soundTab.exportNotLoaded'
+    }
+});
 
 class SoundTab extends React.Component {
     constructor (props) {
@@ -107,8 +116,13 @@ class SoundTab extends React.Component {
 
     handleExportSound (soundIndex) {
         const item = this.props.vm.editingTarget.sprite.sounds[soundIndex];
-        const blob = new Blob([item.asset.data], {type: item.asset.assetType.contentType});
-        downloadBlob(`${item.name}.${item.asset.dataFormat}`, blob);
+        const file = soundFile(item);
+        if (!file) {
+            alert(this.props.intl.formatMessage(soundTabMessages.exportNotLoaded)); // eslint-disable-line no-alert
+            return;
+        }
+        const blob = new Blob([file.data], {type: file.asset.assetType.contentType});
+        downloadBlob(`${item.name}.${file.dataFormat}`, blob);
     }
 
     handleDuplicateSound (soundIndex) {
@@ -160,7 +174,7 @@ class SoundTab extends React.Component {
                         this.props.onCloseImporting();
                     }
                 });
-            }, this.props.onCloseImporting);
+            }, this.props.onCloseImporting, this.props.onShowSoundMadeSmaller);
         }, this.props.onCloseImporting);
     }
 
@@ -347,6 +361,7 @@ SoundTab.propTypes = {
     onNewSoundFromRecordingClick: PropTypes.func.isRequired,
     onRequestCloseSoundLibrary: PropTypes.func.isRequired,
     onShowImporting: PropTypes.func.isRequired,
+    onShowSoundMadeSmaller: PropTypes.func,
     onSetSelectedAsset: PropTypes.func.isRequired,
     lockedSounds: PropTypes.objectOf(PropTypes.shape({
         name: PropTypes.string,
@@ -396,6 +411,7 @@ const mapDispatchToProps = dispatch => ({
     },
     onCloseImporting: () => dispatch(closeAlertWithId('importingAsset')),
     onShowImporting: () => dispatch(showStandardAlert('importingAsset')),
+    onShowSoundMadeSmaller: () => showAlertWithTimeout(dispatch, 'ctSoundCompressed'),
     onSetSelectedAsset: (type, index, targetId) => dispatch(setSelectedAsset(type, index, targetId))
 });
 

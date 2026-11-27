@@ -24,6 +24,7 @@ const MonitorList = props => (
                     height={monitorData.height}
                     id={monitorData.id}
                     isDiscrete={monitorData.isDiscrete}
+                    keepOnStage={props.keepOnStage}
                     key={monitorData.id}
                     max={monitorData.sliderMax}
                     min={monitorData.sliderMin}
@@ -31,6 +32,7 @@ const MonitorList = props => (
                     opcode={monitorData.opcode}
                     params={monitorData.params}
                     spriteName={monitorData.spriteName}
+                    stageScale={props.stageSize.width / props.stageSize.widthDefault}
                     targetId={monitorData.targetId}
                     value={monitorData.value}
                     width={monitorData.width}
@@ -44,6 +46,7 @@ const MonitorList = props => (
 
 MonitorList.propTypes = {
     draggable: PropTypes.bool.isRequired,
+    keepOnStage: PropTypes.bool,
     monitors: PropTypes.shape({
         valueSeq: PropTypes.func
     }),

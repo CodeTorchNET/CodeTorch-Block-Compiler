@@ -1,0 +1,52 @@
+@import "../../css/colors.css";
+@import "../../css/units.css";
+
+.modal-content {
+    width: 400px;
+    max-width: calc(100vw - 2rem);
+}
+
+.body {
+    background: $ui-modal-background;
+    padding: 1.5rem 2rem;
+}
+
+.message {
+    margin: 0 0 1.5rem;
+    font-weight: 500;
+    line-height: 1.4;
+    white-space: pre-wrap;
+}
+
+.button-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+}
+
+.button {
+    padding: 0.75rem 1rem;
+    border-radius: 0.25rem;
+    font-weight: 600;
+    font-size: 0.85rem;
+    cursor: pointer;
+}
+
+.cancel-button {
+    background: white;
+    color: black;
+    border: 1px solid $ui-black-transparent;
+}
+
+.ok-button {
+    background: $looks-secondary;
+    border: 1px solid $looks-secondary;
+    color: white;
+}
+
+.danger-button {
+    background: $error-primary;
+    border: 1px solid $error-primary;
+    color: white;
+}

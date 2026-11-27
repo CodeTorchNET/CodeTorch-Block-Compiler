@@ -78,9 +78,11 @@ export async function handleLocalCostumeChange(targetId, [op, idParam, data]) {
         if (realCostume && realCostume.asset && !docBacked) {
             const isAssetChange = op === 'add' || (data && (data.assetId || data.md5ext || data.md5));
             if (isAssetChange) {
-                uploaded = await helper.uploadCollaborationAsset(
+                const result = await helper.uploadCollaborationAssetResult(
                     constants.mutableRefs.vm.runtime, realCostume.asset);
+                uploaded = helper.isStored(result, realCostume.asset);
                 if (!uploaded) {
+                    helper.reportUnstoredAssetsToUser([{asset: realCostume.asset, error: result.error}]);
                     recorder.record('local.costume.upload-failed',
                         {costume: realCostume.id, target: targetId, op});
                 }
@@ -94,7 +96,7 @@ export async function handleLocalCostumeChange(targetId, [op, idParam, data]) {
         try {
             switch (op) {
                 case 'add':
-                    performSyncAdd(target, yCostumeOrder, yCostumeData, realCostume);
+                    if (uploaded) performSyncAdd(target, yCostumeOrder, yCostumeData, realCostume);
                     break;
                 case 'delete':
                     performSyncDelete(yCostumeOrder, yCostumeData, idParam);

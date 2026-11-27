@@ -142,6 +142,7 @@ class SoundEditor extends React.Component {
         });
     }
     submitNewSamples (samples, sampleRate, skipUndo) {
+        if (this.props.isBroken) return Promise.resolve(false);
         return downsampleIfNeeded({samples, sampleRate}, this.resampleBufferToRate)
             .then(({samples: newSamples, sampleRate: newSampleRate}) =>
                 WavEncoder.encode({
@@ -170,6 +171,7 @@ class SoundEditor extends React.Component {
             });
     }
     handlePlay () {
+        if (this.props.isBroken) return;
         this.audioBufferPlayer.stop();
         this.audioBufferPlayer.play(
             this.state.trimStart || 0,
@@ -247,6 +249,7 @@ class SoundEditor extends React.Component {
         };
     }
     handleEffect (name) {
+        if (this.props.isBroken) return;
         const trimStart = this.state.trimStart === null ? 0.0 : this.state.trimStart;
         const trimEnd = this.state.trimEnd === null ? 1.0 : this.state.trimEnd;
 
@@ -315,6 +318,7 @@ class SoundEditor extends React.Component {
         }
     }
     handleCopy () {
+        if (this.props.isBroken) return;
         this.copy();
     }
     copy (callback) {
@@ -331,6 +335,7 @@ class SoundEditor extends React.Component {
         }, callback);
     }
     handleCopyToNew () {
+        if (this.props.isBroken) return;
         this.copy(() => {
             encodeAndAddSoundToVM(this.props.vm, this.state.copyBuffer.samples,
                 this.state.copyBuffer.sampleRate, this.props.name);
@@ -445,6 +450,7 @@ class SoundEditor extends React.Component {
                 canRedo={this.redoStack.length > 0}
                 canUndo={this.undoStack.length > 0}
                 chunkLevels={this.state.chunkLevels}
+                isBroken={this.props.isBroken}
                 name={this.props.name}
                 playhead={this.state.playhead}
                 setRef={this.setRef}
@@ -481,6 +487,7 @@ SoundEditor.propTypes = {
     isStereo: PropTypes.bool,
     duration: PropTypes.number,
     size: PropTypes.number,
+    isBroken: PropTypes.bool,
     isFullScreen: PropTypes.bool,
     name: PropTypes.string.isRequired,
     sampleRate: PropTypes.number,
@@ -504,6 +511,7 @@ const mapStateToProps = (state, {soundIndex}) => {
         sampleRate: audioBuffer.sampleRate,
         samples: audioBuffer.getChannelData(0),
         isFullScreen: state.scratchGui.mode.isFullScreen,
+        isBroken: !!sound.broken,
         name: sound.name,
         vm: state.scratchGui.vm
     };

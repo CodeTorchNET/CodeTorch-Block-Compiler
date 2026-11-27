@@ -5,9 +5,9 @@ export const devMode = process.env.COLLABORATION_DEV_MODE === 'true';
 export const recordMode = process.env.COLLABORATION_RECORD_MODE === 'true';
 export const WEBSOCKETBASEURL = process.env.COLLABORATION_HOST;
 
-export const INACTIVITY_THRESHOLD_X_MS = 30 * 1000; 
+export const INACTIVITY_THRESHOLD_X_MS = 30 * 1000;
 
-export const INACTIVITY_THRESHOLD_Y_MS = 60 * 1000;
+export const INACTIVITY_THRESHOLD_Y_MS = 30 * 60 * 1000;
 
 export const CLOSE_STALE_GENERATION = 4001;
 

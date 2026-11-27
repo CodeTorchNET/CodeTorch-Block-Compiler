@@ -264,3 +264,24 @@ describe('recorder: echo guard', () => {
         expect(rec.needsBase).toBe('suppressed:something');
     });
 });
+
+describe('recorder: values too big for one op', () => {
+    test('a list that outgrows an op asks for a base instead of wedging every flush', async () => {
+        const {vm, rec} = await harness('rich-project.json');
+        const stage = vm.runtime.getTargetForStage();
+        stage.createVariable('bigList', 'primes', 'list');
+        rec.takeBatch();
+        stage.variables.bigList.value = Array.from({length: 60000}, (_, i) => i * 7919);
+        let taken;
+        expect(() => {
+            taken = rec.takeBatch();
+        }).not.toThrow();
+        expect(taken.ops.every(o => JSON.stringify(o).length < 256 * 1024)).toBe(true);
+        expect(rec.needsBase).toMatch(/^unrecordable:/);
+        const base = rec.rebase(rec.needsBase);
+        expect(base.targets[0].variables.bigList.value).toHaveLength(60000);
+        expect(rec.takeBatch().ops).toEqual([]);
+        stage.variables.bigList.value.push(1);
+        expect(() => rec.takeBatch()).not.toThrow();
+    });
+});

@@ -480,12 +480,11 @@ export default [
 export const galleryLoading = {
     name: (
         <FormattedMessage
-            defaultMessage="Turbowarp Extension Gallery"
-            description="Name of extensions.turbowarp.org in extension library"
-            id="tw.extensionGallery.name"
+            defaultMessage="Extension Gallery"
+            description="Name of the extension gallery card in the extension library"
+            id="ct.extensionGallery.name"
         />
     ),
-    href: 'https://extensions.turbowarp.org/',
     extensionId: 'gallery',
     iconURL: galleryIcon, // Ensure galleryIcon is valid
     description: (
@@ -503,23 +502,19 @@ export const galleryLoading = {
 export const galleryError = {
     name: (
         <FormattedMessage
-            defaultMessage="Turbowarp Extension Gallery"
-            description="Name of extensions.turbowarp.org in extension library"
-            id="tw.extensionGallery.name"
-            values={{
-                APP_NAME
-            }}
+            defaultMessage="Extension Gallery"
+            description="Name of the extension gallery card in the extension library"
+            id="ct.extensionGallery.name"
         />
     ),
-    href: 'https://extensions.turbowarp.org/',
     extensionId: 'gallery',
     iconURL: galleryIcon,
     description: (
         <FormattedMessage
             // eslint-disable-next-line max-len
-            defaultMessage="Error loading extension gallery. Visit extensions.turbowarp.org to find more extensions."
+            defaultMessage="Error loading the extension gallery. Check your connection and reopen this window."
             description="Appears when an error occurred loading extension list from the custom extension gallery"
-            id="tw.extensionGallery.error"
+            id="ct.extensionGallery.error"
         />
     ),
     tags: ['tw'],
